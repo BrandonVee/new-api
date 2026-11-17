@@ -8,6 +8,7 @@ import (
 	"github.com/BrandonVee/ai-gateway/common"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func runOriginGuardRequest(t *testing.T, origin, referer string) *httptest.ResponseRecorder {
@@ -109,11 +110,11 @@ func TestSessionCookieOriginGuardDevelopmentCompatibility(t *testing.T) {
 	}
 }
 
-func TestSessionCookieOriginGuardDoesNotTrustForwardedProtoFromClient(t *testing.T) {
+func TestSessionCookieOriginGuardBehindTLSProxy(t *testing.T) {
 	previousSecure := common.SessionCookieSecure
 	previousTrustedURLs := common.SessionCookieTrustedURLs
 	common.SessionCookieSecure = true
-	common.SessionCookieTrustedURLs = nil
+	common.SessionCookieTrustedURLs = []string{"https://trusted.example.com"}
 	t.Cleanup(func() {
 		common.SessionCookieSecure = previousSecure
 		common.SessionCookieTrustedURLs = previousTrustedURLs
@@ -121,15 +122,63 @@ func TestSessionCookieOriginGuardDoesNotTrustForwardedProtoFromClient(t *testing
 
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
-	router.POST("/api/user/auth/refresh", SessionCookieOriginGuard(), func(c *gin.Context) {
-		c.Status(http.StatusNoContent)
-	})
-	request := httptest.NewRequest(http.MethodPost, "http://panel.example.com/api/user/auth/refresh", nil)
-	request.Host = "panel.example.com"
-	request.Header.Set("Origin", "https://panel.example.com")
-	request.Header.Set("X-Forwarded-Proto", "https")
-	response := httptest.NewRecorder()
-	router.ServeHTTP(response, request)
+	require.NoError(t, router.SetTrustedProxies(nil))
+	paths := []string{"/api/user/auth/refresh", "/api/user/auth/logout"}
+	for _, path := range paths {
+		router.POST(path, SessionCookieOriginGuard(), func(c *gin.Context) {
+			c.Status(http.StatusNoContent)
+		})
+	}
 
-	assert.Equal(t, http.StatusForbidden, response.Code)
+	tests := []struct {
+		name           string
+		host           string
+		origin         string
+		referer        string
+		forwardedProto string
+		forwardedHost  string
+		expected       int
+	}{
+		{name: "same host without forwarding headers", origin: "https://panel.example.com", expected: http.StatusNoContent},
+		{name: "same host with https forwarding", origin: "https://panel.example.com", forwardedProto: "https", expected: http.StatusNoContent},
+		{name: "another public domain", host: "other.example.com", origin: "https://other.example.com", expected: http.StatusNoContent},
+		{name: "referer fallback", referer: "https://panel.example.com/dashboard/overview", expected: http.StatusNoContent},
+		{name: "explicit trusted origin", host: "internal:3000", origin: "https://trusted.example.com", expected: http.StatusNoContent},
+		{name: "default https port", host: "panel.example.com:443", origin: "https://panel.example.com", expected: http.StatusNoContent},
+		{name: "custom https port", host: "panel.example.com:8443", origin: "https://panel.example.com:8443", expected: http.StatusNoContent},
+		{name: "ipv6 host", host: "[2001:db8::1]:8443", origin: "https://[2001:db8::1]:8443", expected: http.StatusNoContent},
+		{name: "http origin", origin: "http://panel.example.com", expected: http.StatusForbidden},
+		{name: "forwarded scheme cannot allow http", origin: "http://panel.example.com", forwardedProto: "http", expected: http.StatusForbidden},
+		{name: "cross origin with forged forwarding", origin: "https://evil.example.com", forwardedProto: "https", forwardedHost: "evil.example.com", expected: http.StatusForbidden},
+		{name: "host suffix attack", origin: "https://panel.example.com.evil.test", expected: http.StatusForbidden},
+		{name: "different https port", origin: "https://panel.example.com:8443", expected: http.StatusForbidden},
+		{name: "missing source origin", expected: http.StatusForbidden},
+		{name: "null origin does not fall back to referer", origin: "null", referer: "https://panel.example.com/dashboard", expected: http.StatusForbidden},
+		{name: "multiple origins", origin: "https://panel.example.com, https://evil.example.com", expected: http.StatusForbidden},
+	}
+	for _, test := range tests {
+		for _, path := range paths {
+			t.Run(test.name+path, func(t *testing.T) {
+				host := test.host
+				if host == "" {
+					host = "panel.example.com"
+				}
+				request := httptest.NewRequest(http.MethodPost, "http://"+host+path, nil)
+				request.RemoteAddr = "198.51.100.10:12345"
+				if test.origin != "" {
+					request.Header.Set("Origin", test.origin)
+				}
+				if test.referer != "" {
+					request.Header.Set("Referer", test.referer)
+				}
+				request.Header.Set("X-Forwarded-Proto", test.forwardedProto)
+				request.Header.Set("X-Forwarded-Host", test.forwardedHost)
+				response := httptest.NewRecorder()
+				router.ServeHTTP(response, request)
+
+				assert.Equal(t, test.expected, response.Code)
+				assert.Empty(t, response.Header().Get("Access-Control-Allow-Origin"))
+			})
+		}
+	}
 }

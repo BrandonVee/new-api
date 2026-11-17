@@ -98,7 +98,7 @@ refresh/logout 的 Origin 防护与 Refresh Cookie 的 Secure 模式绑定：
 - 未配置 `SESSION_COOKIE_SECURE` 或显式设为 `false` 时，Refresh Cookie 可用于本地 HTTP，refresh/logout 的 OriginGuard 关闭，并且不得配置 `SESSION_COOKIE_TRUSTED_URL`。这使 `http://localhost` 上不同端口的 Rsbuild/Vite 开发代理可以正常转发请求。该模式仅用于可信的本地开发环境，不应暴露到公网。
 - `SESSION_COOKIE_SECURE=true` 时，Refresh Cookie 仅通过 HTTPS 发送，同时启用严格 OriginGuard。`POST /api/user/auth/refresh` 和 `POST /api/user/auth/logout` 会校验浏览器的 `Origin`；缺少 `Origin` 时只接受合法的单一 `Referer` 作为回退。允许来源包括请求自身的精确 Origin，以及 `SESSION_COOKIE_TRUSTED_URL` 中配置的精确 Origin。
 
-Secure 模式的 Origin 校验不信任客户端直接发送的 `X-Forwarded-Proto`。TLS 在反向代理终止时，应将面板的公开 HTTPS Origin 明确写入 `SESSION_COOKIE_TRUSTED_URL`。
+Secure 模式按 HTTPS 与请求中保留的原始 Host 校验同源，不依赖后端连接是否使用 TLS，也不信任客户端直接发送的 `X-Forwarded-Proto` / `X-Forwarded-Host`。因此，反向代理保留原始 Host 时，新增同源 HTTPS 访问域名无需逐项加入 `SESSION_COOKIE_TRUSTED_URL`；代理改写 Host 或确实需要允许不同 Origin 时，才使用该可信来源列表。
 
 `SESSION_COOKIE_TRUSTED_URL` 现在具有明确的新语义：它是 refresh/logout Cookie 端点的可信 Origin 列表，不是 CORS 白名单。配置规则如下：
 

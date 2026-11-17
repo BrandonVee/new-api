@@ -59,11 +59,10 @@ func requestBrowserOrigin(request *http.Request) (string, bool) {
 }
 
 func isAllowedSessionOrigin(request *http.Request, origin string) bool {
-	requestScheme := "http"
-	if request.TLS != nil {
-		requestScheme = "https"
-	}
-	requestOrigin, err := common.NormalizeOrigin(requestScheme + "://" + request.Host)
+	// This guard runs only in Secure cookie mode, so the browser-facing scheme
+	// is HTTPS even when a reverse proxy forwards the request over HTTP. Use
+	// the preserved Host without trusting client-supplied forwarding headers.
+	requestOrigin, err := common.NormalizeOrigin("https://" + request.Host)
 	if err == nil && subtle.ConstantTimeCompare([]byte(origin), []byte(requestOrigin)) == 1 {
 		return true
 	}
