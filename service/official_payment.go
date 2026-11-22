@@ -99,7 +99,7 @@ func ResolveAlipayProduct(settings operation_setting.OfficialPaymentSettings, re
 		}
 		return "", errors.New("Alipay product is unavailable")
 	}
-	preferences := []string{AlipayPage, AlipayFaceToFace, AlipayWap}
+	preferences := []string{AlipayFaceToFace, AlipayPage, AlipayWap}
 	agent := strings.ToLower(userAgent)
 	if strings.Contains(agent, "mobile") || strings.Contains(agent, "android") || strings.Contains(agent, "iphone") || strings.Contains(agent, "ipad") {
 		preferences = []string{AlipayWap, AlipayFaceToFace, AlipayPage}
@@ -178,6 +178,9 @@ func ValidateOfficialPaymentSettings(settings operation_setting.OfficialPaymentS
 		if settings.WeChatAppID == "" {
 			return common.NewMessage("WeChat App ID is required.")
 		}
+		if strings.Trim(settings.WeChatAppID, "0123456789") == "" {
+			return common.NewMessage("Enter the App ID linked to your WeChat merchant account.")
+		}
 		if settings.WeChatMchID == "" {
 			return common.NewMessage("WeChat merchant ID is required.")
 		}
@@ -190,11 +193,16 @@ func ValidateOfficialPaymentSettings(settings operation_setting.OfficialPaymentS
 		if len(settings.WeChatAPIv3Key) != 32 {
 			return common.NewMessage("WeChat Pay API v3 key must be exactly 32 bytes.")
 		}
-		if _, err := ParsePaymentPrivateKey(settings.WeChatPrivateKey); err != nil {
+		merchantKey, err := ParsePaymentPrivateKey(settings.WeChatPrivateKey)
+		if err != nil {
 			return common.NewMessage("WeChat merchant private key must be a valid PEM-encoded RSA private key of at least 2048 bits.")
 		}
-		if _, err := ParsePaymentPublicKey(settings.WeChatPublicKey); err != nil {
+		wechatKey, err := ParsePaymentPublicKey(settings.WeChatPublicKey)
+		if err != nil {
 			return common.NewMessage("WeChat Pay public key must be a valid PEM-encoded RSA public key or certificate of at least 2048 bits.")
+		}
+		if wechatKey.Equal(&merchantKey.PublicKey) {
+			return common.NewMessage("Use the WeChat Pay public key downloaded from the merchant platform.")
 		}
 	}
 	if settings.AlipayEnabled {
@@ -242,7 +250,10 @@ func CreateOfficialPayment(ctx context.Context, settings operation_setting.Offic
 	if !OfficialPaymentEnabled(settings, method) || cents <= 0 || cents > 100_000_000 {
 		return nil, errors.New("official payment method unavailable")
 	}
-	if err := ValidateOfficialPaymentSettings(settings); err != nil {
+	checkoutSettings := settings
+	checkoutSettings.WeChatEnabled = method == OfficialWeChat
+	checkoutSettings.AlipayEnabled = method == OfficialAlipay
+	if err := ValidateOfficialPaymentSettings(checkoutSettings); err != nil {
 		return nil, err
 	}
 	expires := time.Now().Add(15 * time.Minute)
@@ -274,6 +285,9 @@ func CreateOfficialPayment(ctx context.Context, settings operation_setting.Offic
 	payload := map[string]string{"out_trade_no": tradeNo, "seller_id": settings.AlipaySellerID, "total_amount": amount, "subject": description, "timeout_express": "15m"}
 	apiMethod, productCode := "alipay.trade.page.pay", "FAST_INSTANT_TRADE_PAY"
 	switch product {
+	case AlipayPage:
+		// Show the QR code on Alipay's hosted checkout page.
+		payload["qr_pay_mode"] = "2"
 	case AlipayWap:
 		apiMethod, productCode = "alipay.trade.wap.pay", "QUICK_WAP_WAY"
 	case AlipayApp:

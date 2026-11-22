@@ -172,6 +172,21 @@ test('checkout rejects business failures and incomplete QR responses', async () 
   expect(post).toHaveBeenCalledTimes(2)
 })
 
+test.each([
+  'weixin://wxpay/bizpayurl?pr=legacy',
+  'weixin://wxpay/bizpayurl/up?pr=native&groupid=00',
+])('checkout accepts a WeChat Native QR code at %s', async (qr_code) => {
+  vi.spyOn(api, 'post').mockResolvedValue({
+    data: {
+      success: true,
+      data: { ...checkout, qr_code, expires_at: 9999999999 },
+    },
+  })
+  await expect(
+    createOfficialCheckout({ amount: 10, payment_method: 'wechat_official' })
+  ).resolves.toMatchObject({ qr_code })
+})
+
 test('website checkout opens the official cashier without treating the redirect as payment', async () => {
   vi.spyOn(api, 'get').mockResolvedValue({
     data: { success: true, data: { status: 'pending' } },
@@ -181,13 +196,14 @@ test('website checkout opens the official cashier without treating the redirect 
     checkout_type: 'redirect',
     qr_code: '',
     pay_url:
-      'https://openapi.alipay.com/gateway.do?method=alipay.trade.wap.pay&sign=test',
+      'https://openapi.alipay.com/gateway.do?method=alipay.trade.page.pay&sign=test',
   })
-  const link = await screen.findByRole('link', { name: 'Continue to Alipay' })
+  const link = await screen.findByRole('link', { name: 'Open in new tab' })
   expect(link).toHaveAttribute(
     'href',
-    'https://openapi.alipay.com/gateway.do?method=alipay.trade.wap.pay&sign=test'
+    'https://openapi.alipay.com/gateway.do?method=alipay.trade.page.pay&sign=test'
   )
+  expect(link).toHaveAttribute('target', '_blank')
   expect(link).toHaveAttribute('rel', 'noopener noreferrer')
   expect(screen.queryByTitle('Payment QR code')).not.toBeInTheDocument()
   expect(onPaid).not.toHaveBeenCalled()

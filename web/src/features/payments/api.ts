@@ -34,7 +34,7 @@ const checkoutSchema = z
     if (checkout.checkout_type === 'qr') {
       valid =
         checkout.method === 'wechat_official'
-          ? checkout.qr_code.startsWith('weixin://wxpay/bizpayurl?')
+          ? /^weixin:\/\/wxpay\/bizpayurl(?:\/up)?\?/.test(checkout.qr_code)
           : checkout.qr_code.startsWith('https://qr.alipay.com/')
     } else if (
       checkout.method === 'alipay_official' &&

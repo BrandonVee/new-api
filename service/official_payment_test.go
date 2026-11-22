@@ -147,7 +147,7 @@ func TestOfficialPaymentCheckout_VerifiesBothGatewayResponses(t *testing.T) {
 						assert.EqualValues(t, 1234, payload.Amount.Total)
 						assert.Equal(t, "CNY", payload.Amount.Currency)
 						assert.Equal(t, settings.CallbackURL+"/api/payment/official/wechat/notify", payload.NotifyURL)
-						body = `{"code_url":"weixin://wxpay/bizpayurl?pr=checkout"}`
+						body = `{"code_url":"weixin://wxpay/bizpayurl/up?pr=checkout&groupid=00"}`
 						header = wechatFixtureHeaders(t, provider, body)
 						if tamper {
 							body = strings.ReplaceAll(body, "checkout", "tampered")
@@ -339,7 +339,8 @@ func TestOfficialPaymentQuery_OnlyAcceptsTheRequestedSignedOrder(t *testing.T) {
 
 func TestOfficialPaymentCheckout_AlipayProducts(t *testing.T) {
 	settings, merchant, _ := officialPaymentFixture(t)
-	settings.AlipayProducts = []string{AlipayFaceToFace, AlipayPage, AlipayWap, AlipayApp}
+	settings.WeChatAppID = settings.WeChatMchID
+	settings.AlipayProducts = []string{AlipayPage, AlipayWap, AlipayApp}
 	previous := officialPaymentHTTPClient
 	t.Cleanup(func() { officialPaymentHTTPClient = previous })
 	officialPaymentHTTPClient = &http.Client{Transport: officialPaymentTransport(func(*http.Request) (*http.Response, error) {
@@ -388,7 +389,11 @@ func TestOfficialPaymentCheckout_AlipayProducts(t *testing.T) {
 			require.NoError(t, paymentRSAVerify(&merchant.PublicKey, alipaySigningContent(values, false), values.Get("sign")))
 			var payload map[string]string
 			require.NoError(t, common.UnmarshalJsonStr(values.Get("biz_content"), &payload))
-			assert.Equal(t, map[string]string{"out_trade_no": tc.tradeNo, "seller_id": settings.AlipaySellerID, "total_amount": "12.34", "subject": "Subscription & wallet + 中文", "timeout_express": "15m", "product_code": tc.code}, payload)
+			expectedPayload := map[string]string{"out_trade_no": tc.tradeNo, "seller_id": settings.AlipaySellerID, "total_amount": "12.34", "subject": "Subscription & wallet + 中文", "timeout_express": "15m", "product_code": tc.code}
+			if tc.method == "alipay.trade.page.pay" {
+				expectedPayload["qr_pay_mode"] = "2"
+			}
+			assert.Equal(t, expectedPayload, payload)
 			values.Set("biz_content", strings.ReplaceAll(values.Get("biz_content"), "12.34", "0.01"))
 			assert.Error(t, paymentRSAVerify(&merchant.PublicKey, alipaySigningContent(values, false), values.Get("sign")))
 		})
@@ -404,6 +409,8 @@ func TestOfficialPaymentCheckout_AlipayProductSelection(t *testing.T) {
 	}{
 		{name: "legacy configuration", expected: AlipayFaceToFace},
 		{name: "empty products", products: []string{}, invalid: true},
+		{name: "desktop prefers the inline QR code", products: []string{AlipayPage, AlipayFaceToFace, AlipayWap}, expected: AlipayFaceToFace},
+		{name: "mobile prefers mobile website payment", products: []string{AlipayPage, AlipayFaceToFace, AlipayWap}, agent: "iPhone", expected: AlipayWap},
 		{name: "desktop QR fallback", products: []string{AlipayWap, AlipayFaceToFace}, expected: AlipayFaceToFace},
 		{name: "mobile QR fallback", products: []string{AlipayPage, AlipayFaceToFace}, agent: "Android", expected: AlipayFaceToFace},
 		{name: "mobile only on desktop", products: []string{AlipayWap}, expected: AlipayWap},

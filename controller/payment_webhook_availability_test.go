@@ -211,6 +211,9 @@ func TestOfficialPaymentSettingsAndOwnedOrderStatus(t *testing.T) {
 		privateKey, err := rsa.GenerateKey(rand.Reader, 2048)
 		require.NoError(t, err)
 		privatePEM := string(pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(privateKey)}))
+		merchantPublicDER, err := x509.MarshalPKIXPublicKey(&privateKey.PublicKey)
+		require.NoError(t, err)
+		merchantPublicPEM := string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: merchantPublicDER}))
 		before := operation_setting.GetOfficialPaymentSettings()
 		for _, tc := range []struct {
 			name   string
@@ -219,6 +222,7 @@ func TestOfficialPaymentSettingsAndOwnedOrderStatus(t *testing.T) {
 		}{
 			{name: "callback", change: func(s *operation_setting.OfficialPaymentSettings) { s.CallbackURL = "http://gateway.example.com" }, key: "Enter an HTTPS callback base URL with a hostname and without credentials, query parameters or fragments."},
 			{name: "app ID", change: func(s *operation_setting.OfficialPaymentSettings) { s.WeChatAppID = "" }, key: "WeChat App ID is required."},
+			{name: "merchant ID entered as app ID", change: func(s *operation_setting.OfficialPaymentSettings) { s.WeChatAppID = s.WeChatMchID }, key: "Enter the App ID linked to your WeChat merchant account."},
 			{name: "merchant ID", change: func(s *operation_setting.OfficialPaymentSettings) { s.WeChatMchID = "" }, key: "WeChat merchant ID is required."},
 			{name: "certificate serial number", change: func(s *operation_setting.OfficialPaymentSettings) { s.WeChatSerialNo = "" }, key: "WeChat merchant certificate serial number is required."},
 			{name: "public key ID", change: func(s *operation_setting.OfficialPaymentSettings) { s.WeChatPublicKeyID = "certificate-serial" }, key: "WeChat Pay public key ID must start with PUB_KEY_ID_."},
@@ -227,6 +231,7 @@ func TestOfficialPaymentSettingsAndOwnedOrderStatus(t *testing.T) {
 				s.WeChatPrivateKey = "invalid-private-key-sentinel"
 			}, key: "WeChat merchant private key must be a valid PEM-encoded RSA private key of at least 2048 bits."},
 			{name: "public key", change: func(s *operation_setting.OfficialPaymentSettings) { s.WeChatPublicKey = "invalid-public-key-sentinel" }, key: "WeChat Pay public key must be a valid PEM-encoded RSA public key or certificate of at least 2048 bits."},
+			{name: "merchant public key entered as WeChat public key", change: func(s *operation_setting.OfficialPaymentSettings) { s.WeChatPublicKey = merchantPublicPEM }, key: "Use the WeChat Pay public key downloaded from the merchant platform."},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				settings := operation_setting.OfficialPaymentSettings{

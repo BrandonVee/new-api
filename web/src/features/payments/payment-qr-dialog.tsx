@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CheckCircle2, Loader2 } from 'lucide-react'
+import { CheckCircle2, ExternalLink, Loader2 } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -170,7 +170,8 @@ function PaymentQRContent(props: Props & { checkout: OfficialCheckout }) {
                 />
               }
             >
-              {t('Continue to Alipay')}
+              {t('Open in new tab')}
+              <ExternalLink aria-hidden='true' data-icon='inline-end' />
             </Button>
           )}
           {checkoutType === 'app' && (
