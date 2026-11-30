@@ -89,14 +89,13 @@ export const meta = {
     en: "MiniMax Hailuo video generation (text-to-video, image-to-video, and MiniMax-H3 multimodal reference)",
     zh: "MiniMax 海螺视频生成（文生视频、图生视频、MiniMax-H3 多模态参考生视频）",
   },
-  version: "1.3.0",
+  version: "1.3.0+ai-gateway.1",
   author: { name: "QuantumNous" },
   channelTypes: [35],
   models: [H3_MODEL].concat(V1_MODELS),
   fetchMode: "per_task",
   upstreams: ["vendor", "ai_gateway"],
-  // Fallback for a channel alias that resolves to more than one model: the
-  // union of every family's fields and resolutions.
+  // Keep the legacy fields and resolutions for ambiguous channel aliases.
   usageSchema: Object.assign({}, H3_USAGE_SCHEMA, {
     resolution: {
       enum: ["512P", "768P", "720P", "1080P", "2K"],
@@ -117,12 +116,19 @@ export const meta = {
   usageProfiles: [
     {
       models: ["MiniMax-H3"],
-      schema: H3_USAGE_SCHEMA,
+      schema: {
+        ...H3_USAGE_SCHEMA,
+        billable_input_images: {
+          type: "number",
+          unit: "count",
+          description: { en: "Billable input image unit price", zh: "计费输入图片单价" },
+        },
+      },
       examples: [
-        { label: "H3 768P 5s", facts: { seconds: 5, resolution: "768P", input_images: 0, input_video_seconds: 0 } },
-        { label: "H3 2K 5s", facts: { seconds: 5, resolution: "2K", input_images: 0, input_video_seconds: 0 } },
-        { label: "H3 2K 5s · 9 images", facts: { seconds: 5, resolution: "2K", input_images: 9, input_video_seconds: 0 } },
-        { label: "H3 2K 5s · input video", facts: { seconds: 5, resolution: "2K", input_images: 0, input_video_seconds: 15 } },
+        { label: "H3 768P 5s", facts: { seconds: 5, resolution: "768P", input_images: 0, billable_input_images: 0, input_video_seconds: 0 } },
+        { label: "H3 2K 5s", facts: { seconds: 5, resolution: "2K", input_images: 0, billable_input_images: 0, input_video_seconds: 0 } },
+        { label: "H3 2K 5s · 9 images", facts: { seconds: 5, resolution: "2K", input_images: 9, billable_input_images: 4, input_video_seconds: 0 } },
+        { label: "H3 2K 5s · input video", facts: { seconds: 5, resolution: "2K", input_images: 0, billable_input_images: 0, input_video_seconds: 15 } },
       ],
     },
     {
@@ -240,6 +246,7 @@ const H3_MAX_DURATION = 15;
 const H3_DEFAULT_DURATION = 5;
 const H3_MAX_FRAME_IMAGES = 2;
 const H3_MAX_REFERENCE_IMAGES = 9;
+const H3_FREE_INPUT_IMAGES = 5;
 const H3_MAX_REFERENCE_VIDEOS = 3;
 const H3_MAX_REFERENCE_AUDIOS = 3;
 const H3_MAX_INPUT_VIDEO_SECONDS = 15;
@@ -614,12 +621,14 @@ export function extractUsage(ctx) {
   const model = ctx.upstreamModel || req.model;
   if (isH3(model)) {
     const content = h3Content(req);
+    const inputImages = content.filter(function (item) {
+      return item && item.type === "image_url";
+    }).length;
     return {
       seconds: h3Duration(req),
       resolution: h3Resolution(req),
-      input_images: content.filter(function (item) {
-        return item && item.type === "image_url";
-      }).length,
+      input_images: inputImages,
+      billable_input_images: Math.max(inputImages - H3_FREE_INPUT_IMAGES, 0),
       // Input URLs do not expose duration. Reserve the documented total limit;
       // polling replaces it with usage.input_seconds after success.
       input_video_seconds: content.some(function (item) {
@@ -759,6 +768,9 @@ export function extractUsageOnComplete(_task, _taskResult, body) {
       const value = Number(field.value);
       if (!Number.isFinite(value) || value < field.minimum || value > field.maximum || (field.integer && !Number.isInteger(value))) continue;
       facts[field.key] = value;
+    }
+    if (facts.input_images !== undefined) {
+      facts.billable_input_images = Math.max(facts.input_images - H3_FREE_INPUT_IMAGES, 0);
     }
     return Object.keys(facts).length ? facts : null;
   }

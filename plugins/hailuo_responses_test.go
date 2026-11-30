@@ -60,7 +60,7 @@ func TestHailuoUsageProfilesPerModel(t *testing.T) {
 	}{
 		{
 			models:      []string{"MiniMax-H3"},
-			fields:      []string{"input_images", "input_video_seconds", "resolution", "seconds"},
+			fields:      []string{"billable_input_images", "input_images", "input_video_seconds", "resolution", "seconds"},
 			resolutions: []string{"768P", "2K"},
 		},
 		{
@@ -482,18 +482,21 @@ func TestHailuoExtractUsageFacts(t *testing.T) {
 		want    map[string]any
 	}{
 		{"H3 defaults", "MiniMax-H3", map[string]any{"prompt": "p"}, map[string]any{
-			"seconds": float64(5), "resolution": "768P", "input_images": float64(0), "input_video_seconds": float64(0),
+			"seconds": float64(5), "resolution": "768P", "input_images": float64(0), "billable_input_images": float64(0), "input_video_seconds": float64(0),
 		}},
 		{"H3 2K", "MiniMax-H3", map[string]any{"prompt": "p", "duration": 12, "size": "2K"}, map[string]any{
-			"seconds": float64(12), "resolution": "2K", "input_images": float64(0), "input_video_seconds": float64(0),
+			"seconds": float64(12), "resolution": "2K", "input_images": float64(0), "billable_input_images": float64(0), "input_video_seconds": float64(0),
+		}},
+		{"H3 reference images within free allowance", "MiniMax-H3", map[string]any{"prompt": "p", "metadata": map[string]any{"content": nineReferenceImages[:5]}}, map[string]any{
+			"seconds": float64(5), "resolution": "768P", "input_images": float64(5), "billable_input_images": float64(0), "input_video_seconds": float64(0),
 		}},
 		{"H3 reference images", "MiniMax-H3", map[string]any{"prompt": "p", "metadata": map[string]any{"content": nineReferenceImages}}, map[string]any{
-			"seconds": float64(5), "resolution": "768P", "input_images": float64(9), "input_video_seconds": float64(0),
+			"seconds": float64(5), "resolution": "768P", "input_images": float64(9), "billable_input_images": float64(4), "input_video_seconds": float64(0),
 		}},
 		{"H3 reference video reserves total duration limit", "MiniMax-H3", map[string]any{"prompt": "p", "metadata": map[string]any{
 			"reference_video": []any{"one.mp4", "two.mp4", "three.mp4"},
 		}}, map[string]any{
-			"seconds": float64(5), "resolution": "768P", "input_images": float64(0), "input_video_seconds": float64(15),
+			"seconds": float64(5), "resolution": "768P", "input_images": float64(0), "billable_input_images": float64(0), "input_video_seconds": float64(15),
 		}},
 		{"legacy model", "MiniMax-Hailuo-2.3", map[string]any{"prompt": "p", "duration": 10}, map[string]any{
 			"seconds": float64(10), "resolution": "768P", "input_images": float64(0), "input_video_seconds": float64(0),
@@ -519,17 +522,17 @@ func TestHailuoH3CompletionUsageFacts(t *testing.T) {
 		{
 			name: "actual usage replaces submission estimates",
 			body: `{"task":{"id":"1","status":"succeeded","resolution":"2K","usage":{"output_seconds":5,"input_seconds":7.5,"input_image_count":6}}}`,
-			want: map[string]any{"seconds": float64(5), "resolution": "2K", "input_images": float64(6), "input_video_seconds": float64(7.5)},
+			want: map[string]any{"seconds": float64(5), "resolution": "2K", "input_images": float64(6), "billable_input_images": float64(1), "input_video_seconds": float64(7.5)},
 		},
 		{
 			name: "zero actual usage is retained for settlement",
 			body: `{"task":{"id":"1","status":"succeeded","resolution":"768P","usage":{"output_seconds":4,"input_seconds":0,"input_image_count":0}}}`,
-			want: map[string]any{"seconds": float64(4), "resolution": "768P", "input_images": float64(0), "input_video_seconds": float64(0)},
+			want: map[string]any{"seconds": float64(4), "resolution": "768P", "input_images": float64(0), "billable_input_images": float64(0), "input_video_seconds": float64(0)},
 		},
 		{
 			name: "zero output cannot erase the submission reservation",
 			body: `{"task":{"id":"1","status":"succeeded","resolution":"768P","usage":{"output_seconds":0,"input_seconds":0,"input_image_count":0}}}`,
-			want: map[string]any{"resolution": "768P", "input_images": float64(0), "input_video_seconds": float64(0)},
+			want: map[string]any{"resolution": "768P", "input_images": float64(0), "billable_input_images": float64(0), "input_video_seconds": float64(0)},
 		},
 		{
 			name: "missing usage leaves submission estimates untouched",
@@ -557,7 +560,7 @@ func TestHailuoH3CompletionUsageFacts(t *testing.T) {
 		))
 		require.NoError(t, err)
 		assert.Equal(t, map[string]any{
-			"seconds": float64(5), "resolution": "2K", "input_images": float64(6), "input_video_seconds": float64(7.5),
+			"seconds": float64(5), "resolution": "2K", "input_images": float64(6), "billable_input_images": float64(1), "input_video_seconds": float64(7.5),
 		}, result.UsageFacts)
 	})
 }
