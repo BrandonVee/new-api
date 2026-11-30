@@ -568,6 +568,15 @@ func SetupContextForSelectedChannel(c *gin.Context, channel *model.Channel, mode
 	switch channel.Type {
 	case constant.ChannelTypeTaskPlugin:
 		c.Set("task_plugin_key", channel.GetSetting().TaskPluginKey)
+		// Reset the provider binding on every attempt, including retries that
+		// switch to another plugin channel.
+		providerRelay := false
+		if expectedPlugin == "" {
+			if plugin, ok := jsplugin.DefaultRegistry.Get(channel.GetSetting().TaskPluginKey); ok {
+				_, providerRelay = plugin.Meta.RelayRoute(c.Request.URL.Path)
+			}
+		}
+		common.SetContextKey(c, constant.ContextKeyProviderPluginRelay, providerRelay)
 	case constant.ChannelTypeAiGateway:
 		// The bound plugin verified above executes; ordinary requests through
 		// the same gateway channel carry no pinned plugin.

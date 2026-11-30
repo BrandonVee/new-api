@@ -140,6 +140,8 @@ export type MarketplacePlugin = {
   protocols?: TaskPluginProtocolClaim[]
   sortPriority?: number
   website?: string
+  code?: string
+  author?: string
   key: string
   name: string
   icon?: string

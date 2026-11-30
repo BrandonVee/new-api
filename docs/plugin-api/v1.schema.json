@@ -14,7 +14,10 @@
     "baseUrl": {"type": "string", "format": "uri", "pattern": "^https?://", "maxLength": 191},
     "channelTypes": {"type": "array", "uniqueItems": true, "items": {"type": "integer", "minimum": 1}}, "models": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
     "fetchMode": {"enum": ["per_task", "batch"]}, "allowedHosts": {"type": "array", "uniqueItems": true, "items": {"type": "string"}},
-    "upstreams": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/upstreamKind"}, "description": "Upstream kinds the driver addresses. vendor is implied; ai_gateway makes the plugin bindable to type-60 Ai-gateway channels."},
+    "upstreams": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/upstreamKind"}, "description": "Upstream kinds the driver addresses. vendor is implied. Declare ai_gateway or new_api for type-60 gateway channels."},
+    "relay": {"type": "array", "minItems": 1, "maxItems": 6, "items": {"$ref": "#/$defs/providerRoute"}},
+    "channelConfig": {"$ref": "#/$defs/channelConfig"},
+    "keyHint": {"$ref": "#/$defs/localizedText"},
     "protocols": {"type": "array", "uniqueItems": true, "items": {"oneOf": [
       {"enum": ["openai_video", "openai_image"]},
       {"type": "object", "additionalProperties": false, "required": ["name", "supports"], "properties": {"name": {"const": "openai_responses"}, "supports": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["stream", "sync", "background"]}}, "models": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 1}}}},
@@ -26,6 +29,28 @@
   },
   "allOf": [{"if": {"required": ["requiredCapabilities"], "properties": {"requiredCapabilities": {"contains": {"const": "submit-sse-delta@1"}}}}, "then": {"required": ["submitResponseTypes"], "properties": {"submitResponseTypes": {"contains": {"const": "sse"}}}}}],
   "$defs": {
+    "providerRoute": {
+      "type": "object", "additionalProperties": false, "required": ["incoming_path", "upstream_path"],
+      "properties": {
+        "incoming_path": {"enum": ["/v1/chat/completions", "/v1/responses", "/v1/messages", "/v1/audio/speech", "/v1/audio/transcriptions", "/v1/models"]},
+        "upstream_path": {"type": "string", "pattern": "^/(?!/)"},
+        "converter": {"enum": ["none", "plugin", ""]}
+      }
+    },
+    "channelConfig": {
+      "type": "object", "required": ["type"],
+      "properties": {
+        "type": {"const": "object"},
+        "properties": {"type": "object", "maxProperties": 32, "additionalProperties": {
+          "type": "object", "required": ["type"],
+          "properties": {
+            "type": {"const": "string"}, "title": {"$ref": "#/$defs/localizedText"}, "description": {"$ref": "#/$defs/localizedText"},
+            "enum": {"type": "array", "items": {"type": "string"}}, "enumTitles": {"type": "array", "items": {"$ref": "#/$defs/localizedText"}},
+            "default": {"type": "string"}, "minLength": {"type": "integer", "minimum": 0}, "maxLength": {"type": "integer", "minimum": 0}
+          }
+        }}
+      }
+    },
     "jsonChange": {
       "type": "object", "additionalProperties": false, "required": ["op", "path", "value"],
       "properties": {
@@ -106,7 +131,7 @@
       }
     },
     "route": {"type": "object", "additionalProperties": false, "required": ["method", "path", "type", "render"], "properties": {"method": {"enum": ["GET", "POST", "PUT", "PATCH", "DELETE"]}, "path": {"type": "string", "pattern": "^/"}, "type": {"enum": ["submit", "query", "dynamic"]}, "action": {"type": "string"}, "taskIdParam": {"type": "string"}, "retainResult": {"type": "boolean"}, "decode": {"type": "string"}, "render": {"type": "string"}, "models": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 1}}}, "allOf": [{"if": {"properties": {"type": {"const": "query"}}}, "then": {"allOf": [{"not": {"required": ["decode"]}}, {"not": {"required": ["models"]}}, {"not": {"required": ["retainResult"]}}]}}, {"if": {"properties": {"type": {"enum": ["submit", "dynamic"]}}}, "then": {"required": ["decode"]}}]},
-    "upstreamKind": {"enum": ["vendor", "ai_gateway"]},
+    "upstreamKind": {"enum": ["vendor", "ai_gateway", "new_api"]},
     "upstreamContext": {
       "type": "object",
       "additionalProperties": false,

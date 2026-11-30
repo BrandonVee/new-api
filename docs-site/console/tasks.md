@@ -8,6 +8,14 @@
 
 插件市场中的条目与已安装状态是两件事。插件版本、网关版本与协议扩展需相容；加载失败时查看系统日志，而不是反复创建渠道。
 
+## 接入 MiniMax
+
+在「任务插件」的「插件市场」选择「社区」，搜索 MiniMax 或插件码 `87723656`。若实例使用自定义市场源，可在「管理来源」添加 `https://www.newapi.ai/api/v1/community/index.json`。
+
+安装 `byaiden_minimax` 后，新建任务插件渠道并绑定它。国内站可沿用插件默认地址，国际站使用 `https://api.minimax.io`。填写对应站点的 MiniMax API Key，选定开放的模型和分组，再配置模型价格。
+
+同一渠道可以提供文本、语音合成、语音识别、H3 视频、H3-Image 图片和音乐。文本与语音使用普通模型计费，视频、图片和音乐使用任务价格。调用 MiniMax 原生路径时加上 `/byaiden_minimax` 前缀。模型清单见 [MiniMax 插件说明](https://github.com/ByAiden/newapi-minimax-plugin/blob/main/README.zh-CN.md)。
+
 ## 选择调用方式
 
 | 方式 | 适用情况 |

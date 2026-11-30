@@ -1218,9 +1218,10 @@ func TestUpstreamsManifestContract(t *testing.T) {
 		{"vendor only", `upstreams:["vendor"],`, true, false},
 		{"vendor and ai-gateway", `upstreams:["vendor","ai_gateway"],`, true, true},
 		{"ai-gateway only still serves its vendor", `upstreams:["ai_gateway"],`, true, true},
-		{"legacy upstream kind rejected", `upstreams:["new_api"],`, false, false},
+		{"marketplace upstream kind", `upstreams:["new_api"],`, true, true},
 		{"unknown kind", `upstreams:["gateway"],`, false, false},
 		{"duplicate", `upstreams:["ai_gateway","ai_gateway"],`, false, false},
+		{"both aliases", `upstreams:["ai_gateway","new_api"],`, false, false},
 		{"null", `upstreams:null,`, false, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

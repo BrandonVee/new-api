@@ -5,6 +5,7 @@ import (
 
 	"github.com/BrandonVee/ai-gateway/constant"
 	"github.com/BrandonVee/ai-gateway/dto"
+	"github.com/BrandonVee/ai-gateway/pkg/jsplugin"
 )
 
 var filterEvalOrder = []dto.ChannelFilterKind{
@@ -100,7 +101,15 @@ func channelMatchesFilter(ch *Channel, modelName string, filter dto.ChannelFilte
 		return config != nil && config.SupportsPathForModel(filter.RequestPath, modelName)
 	case dto.FilterTaskPluginIdentity:
 		if filter.TaskPluginKey == "" {
-			return ch.Type != constant.ChannelTypeTaskPlugin
+			if ch.Type != constant.ChannelTypeTaskPlugin {
+				return true
+			}
+			plugin, ok := jsplugin.DefaultRegistry.Get(ch.GetSetting().TaskPluginKey)
+			if !ok {
+				return false
+			}
+			_, serves := plugin.Meta.RelayRoute(filter.RequestPath)
+			return serves && filter.RequestPath != "/v1/models"
 		}
 		if ch.Type == constant.ChannelTypeTaskPlugin || ch.Type == constant.ChannelTypeAiGateway {
 			// A Ai-gateway channel serves every plugin it is extended with; the

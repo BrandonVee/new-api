@@ -557,6 +557,29 @@ func (g *RoutingGeneration) Routes() []RouteBinding {
 	return append([]RouteBinding(nil), g.routes...)
 }
 
+// NativeRoutes places marketplace vendor paths under their plugin key so
+// multiple plugins for the same vendor can share the gateway.
+func (m Meta) NativeRoutes() []Route {
+	if m.GatewayUpstreamKind() != upstreamKindNewAPI {
+		return m.Routes
+	}
+	prefix := "/" + m.Key
+	routes := make([]Route, 0, len(m.Routes))
+	for _, route := range m.Routes {
+		if route.Path == prefix || strings.HasPrefix(route.Path, prefix+"/") {
+			routes = append(routes, route)
+			continue
+		}
+		route.Path = prefix + route.Path
+		if !slices.ContainsFunc(m.Routes, func(existing Route) bool {
+			return existing.Method == route.Method && existing.Path == route.Path
+		}) {
+			routes = append(routes, route)
+		}
+	}
+	return routes
+}
+
 // RuntimeHandler is the inner router built for this exact generation. It is
 // published in the same atomic pointer as the routing indexes.
 func (g *RoutingGeneration) RuntimeHandler() http.Handler {
@@ -766,13 +789,14 @@ func validateRoute(route *Route) error {
 		if route.RetainResult != nil {
 			return fmt.Errorf("query route %s %s must not declare retainResult", route.Method, route.Path)
 		}
-		if route.TaskIDParam == "" {
+		explicitIDParam := route.TaskIDParam != ""
+		if !explicitIDParam {
 			route.TaskIDParam = "task_id"
 		}
 		if !pathNamePattern.MatchString(route.TaskIDParam) {
 			return fmt.Errorf("query route %s %s has invalid taskIdParam %q", route.Method, route.Path, route.TaskIDParam)
 		}
-		if !pathHasParameter(route.Path, route.TaskIDParam) {
+		if !explicitIDParam && !pathHasParameter(route.Path, route.TaskIDParam) {
 			return fmt.Errorf("query route %s %s must contain :%s", route.Method, route.Path, route.TaskIDParam)
 		}
 	case RouteTypeDynamic:
@@ -938,7 +962,7 @@ func buildRoutingGenerationFromPlugins(effective map[string]*LoadedPlugin, numbe
 		plugin := effective[key]
 		generation.byKey[key] = plugin
 		generation.plugins = append(generation.plugins, plugin)
-		for _, model := range plugin.Meta.Models {
+		for _, model := range plugin.Meta.TaskModels() {
 			generation.modelPlugins[model] = append(generation.modelPlugins[model], plugin)
 			if _, exists := generation.byModel[model]; !exists {
 				generation.byModel[model] = plugin
@@ -967,7 +991,7 @@ func buildRoutingGenerationFromPlugins(effective map[string]*LoadedPlugin, numbe
 			generation.byChannelType[channelType] = plugin
 		}
 
-		for _, route := range plugin.Meta.Routes {
+		for _, route := range plugin.Meta.NativeRoutes() {
 			shape, err := routePathShape(route.Path)
 			if err != nil {
 				return nil, err

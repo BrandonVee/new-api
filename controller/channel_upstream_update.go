@@ -21,6 +21,7 @@ import (
 	"github.com/BrandonVee/ai-gateway/relay/channel/advancedcustom"
 	"github.com/BrandonVee/ai-gateway/relay/channel/gemini"
 	"github.com/BrandonVee/ai-gateway/relay/channel/ollama"
+	"github.com/BrandonVee/ai-gateway/relay/channel/providerplugin"
 	relaycommon "github.com/BrandonVee/ai-gateway/relay/common"
 	relayconstant "github.com/BrandonVee/ai-gateway/relay/constant"
 	"github.com/BrandonVee/ai-gateway/relaykit/dto"
@@ -365,9 +366,25 @@ func getFetchModelsResponseBody(method string, requestURL string, channel *model
 
 func fetchChannelUpstreamModelIDs(channel *model.Channel) ([]string, error) {
 	if channel.Type == constant.ChannelTypeTaskPlugin {
-		plugin, ok := jsplugin.DefaultRegistry.Get(channel.GetSetting().TaskPluginKey)
+		setting := channel.GetSetting()
+		plugin, ok := jsplugin.DefaultRegistry.Get(setting.TaskPluginKey)
 		if !ok {
-			return nil, fmt.Errorf("task plugin %q is not registered", channel.GetSetting().TaskPluginKey)
+			return nil, fmt.Errorf("task plugin %q is not registered", setting.TaskPluginKey)
+		}
+		if route, serves := plugin.Meta.RelayRoute("/v1/models"); serves {
+			key, _, apiErr := channel.GetNextEnabledKey()
+			if apiErr != nil {
+				return nil, fmt.Errorf("failed to get channel key: %w", apiErr)
+			}
+			baseURL := channel.GetBaseURL()
+			if baseURL == "" {
+				baseURL = plugin.Meta.BaseURL
+			}
+			body, err := providerplugin.FetchModelList(plugin, route, baseURL, key, setting)
+			if err != nil {
+				return nil, sanitizeFetchModelsError(err, key)
+			}
+			return parseOpenAIModelIDs(body)
 		}
 		return normalizeModelNames(plugin.Meta.Models), nil
 	}

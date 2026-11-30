@@ -110,6 +110,14 @@ func PrepareTaskPluginRoute() gin.HandlerFunc {
 		}
 		if pinned.Route.Type == pluginruntime.RouteTypeQuery {
 			taskID := requestContext.Params[pinned.Route.TaskIDParam]
+			if taskID == "" {
+				queryIDs := requestContext.Query[pinned.Route.TaskIDParam]
+				if len(queryIDs) != 1 || strings.TrimSpace(queryIDs[0]) == "" {
+					abortTaskPluginRouteErrorDetail(c, http.StatusBadRequest, "missing or repeated task ID")
+					return
+				}
+				taskID = queryIDs[0]
+			}
 			logger.LogDebug(
 				c,
 				"task_plugin subsystem=route event=resolved generation=%d plugin=%q kind=query renderer=%q task_count=1 distribute=false",

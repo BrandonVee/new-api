@@ -12,13 +12,22 @@ const (
 	TaskPluginMarketplaceSourcesKey  = "TaskPluginMarketplaceSources"
 	TaskPluginDisabledFactoryKeysKey = "TaskPluginDisabledFactoryKeys"
 
-	legacyOfficialTaskPluginMarketplaceIndexURL = "https://www.newapi.ai/api/v1/plugins/index.json"
-	legacyGitHubTaskPluginMarketplaceIndexURL   = "https://raw.githubusercontent.com/QuantumNous/new-api-plugins/main/index.json"
+	officialTaskPluginMarketplaceIndexURL  = "https://www.newapi.ai/api/v1/plugins/index.json"
+	communityTaskPluginMarketplaceIndexURL = "https://www.newapi.ai/api/v1/community/index.json"
+	githubTaskPluginMarketplaceIndexURL    = "https://raw.githubusercontent.com/QuantumNous/new-api-plugins/main/index.json"
 )
 
 type TaskPluginMarketplaceSource struct {
 	Name     string `json:"name"`
 	IndexURL string `json:"index_url"`
+}
+
+func defaultTaskPluginMarketplaceSources() []TaskPluginMarketplaceSource {
+	return []TaskPluginMarketplaceSource{
+		{Name: "Official", IndexURL: officialTaskPluginMarketplaceIndexURL},
+		{Name: "Community", IndexURL: communityTaskPluginMarketplaceIndexURL},
+		{Name: "GitHub", IndexURL: githubTaskPluginMarketplaceIndexURL},
+	}
 }
 
 func GetTaskPluginMarketplaceSources() []TaskPluginMarketplaceSource {
@@ -31,25 +40,24 @@ func GetTaskPluginMarketplaceSources() []TaskPluginMarketplaceSource {
 
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
-		return []TaskPluginMarketplaceSource{}
+		return defaultTaskPluginMarketplaceSources()
 	}
 	var sources []TaskPluginMarketplaceSource
 	if err := common.UnmarshalJsonStr(raw, &sources); err != nil {
-		return []TaskPluginMarketplaceSource{}
+		return defaultTaskPluginMarketplaceSources()
 	}
 	if sources == nil {
 		return []TaskPluginMarketplaceSource{}
 	}
-	// Retire the upstream project's built-in sources even when an older
-	// installation persisted them. Independently configured sources remain.
-	return slices.DeleteFunc(sources, func(source TaskPluginMarketplaceSource) bool {
-		indexURL := strings.TrimSpace(source.IndexURL)
-		return indexURL == legacyOfficialTaskPluginMarketplaceIndexURL || indexURL == legacyGitHubTaskPluginMarketplaceIndexURL
-	})
+	return sources
 }
 
 func TaskPluginMarketplaceSources2JsonString() string {
-	return "[]"
+	encoded, err := common.Marshal(defaultTaskPluginMarketplaceSources())
+	if err != nil {
+		return "[]"
+	}
+	return string(encoded)
 }
 
 func ParseTaskPluginDisabledFactoryKeys(raw string) []string {

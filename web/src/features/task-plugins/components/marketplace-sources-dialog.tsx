@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -21,6 +20,7 @@ import { handleServerError } from '@/lib/handle-server-error'
 
 import { listMarketplaceSources, updateMarketplaceSources } from '../api'
 import type { MarketplaceSource } from '../types'
+import { MarketplaceSourceBadge } from './marketplace-source-badge'
 
 type MarketplaceSourcesDialogProps = {
   open: boolean
@@ -106,9 +106,7 @@ export function MarketplaceSourcesDialog(props: MarketplaceSourcesDialogProps) {
                   {t('Source name')}
                 </Label>
                 <div className='flex items-center gap-2'>
-                  <Badge variant='destructive'>
-                    {t('Third-party — use at your own risk')}
-                  </Badge>
+                  <MarketplaceSourceBadge indexUrl={row.index_url} />
                   <Button
                     variant='ghost'
                     size='icon-sm'

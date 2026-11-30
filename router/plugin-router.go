@@ -218,15 +218,16 @@ func (b *pluginGenerationBuilder) admitPlugins(
 }
 
 func (b *pluginGenerationBuilder) validatePlugin(plugin *jsplugin.LoadedPlugin, accepted map[string]*jsplugin.LoadedPlugin) error {
-	for _, route := range plugin.Meta.Routes {
+	routes := plugin.Meta.NativeRoutes()
+	for _, route := range routes {
 		for _, staticRoute := range b.staticRoutes {
 			if routeIntersectsStaticRoute(route.Path, staticRoute.Path) {
 				return fmt.Errorf("route %s %s intersects static route %s %s", route.Method, route.Path, staticRoute.Method, staticRoute.Path)
 			}
 		}
 	}
-	for index, left := range plugin.Meta.Routes {
-		for _, right := range plugin.Meta.Routes[index+1:] {
+	for index, left := range routes {
+		for _, right := range routes[index+1:] {
 			if left.Method != right.Method {
 				continue
 			}
@@ -242,8 +243,9 @@ func (b *pluginGenerationBuilder) validatePlugin(plugin *jsplugin.LoadedPlugin, 
 		if other.Meta.Key == plugin.Meta.Key {
 			continue
 		}
-		for _, route := range plugin.Meta.Routes {
-			for _, otherRoute := range other.Meta.Routes {
+		otherRoutes := other.Meta.NativeRoutes()
+		for _, route := range routes {
+			for _, otherRoute := range otherRoutes {
 				if routePatternsIntersect(route.Path, otherRoute.Path) {
 					return fmt.Errorf("route %s %s overlaps plugin %s route %s %s", route.Method, route.Path, other.Meta.Key, otherRoute.Method, otherRoute.Path)
 				}

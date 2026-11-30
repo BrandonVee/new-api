@@ -103,6 +103,9 @@ type Meta struct {
 	Upstreams            []string                    `json:"upstreams,omitempty"`
 	Routes               []Route                     `json:"routes"`
 	Protocols            []ProtocolClaim             `json:"protocols"`
+	Relay                []ProviderRoute             `json:"relay,omitempty"`
+	ChannelConfig        *ChannelConfigSchema        `json:"channelConfig,omitempty"`
+	KeyHint              LocalizedText               `json:"keyHint,omitempty"`
 	UsageSchema          map[string]UsageFieldSchema `json:"usageSchema,omitempty"`
 	UsageExamples        []UsageExample              `json:"usageExamples,omitempty"`
 	UsageProfiles        []UsageProfile              `json:"usageProfiles,omitempty"`
@@ -116,12 +119,24 @@ type Meta struct {
 const (
 	UpstreamKindVendor    = "vendor"
 	UpstreamKindAiGateway = "ai_gateway"
+	upstreamKindNewAPI    = "new_api"
 )
 
 // SupportsUpstream reports whether the driver handles channels of the given
 // upstream kind. The vendor kind is implied for every plugin.
 func (m Meta) SupportsUpstream(kind string) bool {
+	if kind == UpstreamKindAiGateway && slices.Contains(m.Upstreams, upstreamKindNewAPI) {
+		return true
+	}
 	return kind == UpstreamKindVendor || slices.Contains(m.Upstreams, kind)
+}
+
+// GatewayUpstreamKind keeps the spelling the plugin's driver expects.
+func (m Meta) GatewayUpstreamKind() string {
+	if slices.Contains(m.Upstreams, upstreamKindNewAPI) {
+		return upstreamKindNewAPI
+	}
+	return UpstreamKindAiGateway
 }
 
 // PreservesJSONOrder reports whether the plugin declared json-order@1: its
@@ -368,6 +383,17 @@ func CompilePlugin(source string, options Options) (*LoadedPlugin, error) {
 		requiredHooks = append(requiredHooks, "buildBatchQueryRequest", "parseBatchResult")
 	} else {
 		requiredHooks = append(requiredHooks, "buildQueryRequest")
+	}
+	for _, route := range meta.Relay {
+		if route.Converter == ProviderConverter && !slices.Contains(requiredHooks, "convertResponse") {
+			requiredHooks = append(requiredHooks, "convertResponse")
+		}
+		if route.IncomingPath == "/v1/audio/speech" {
+			requiredHooks = append(requiredHooks, "convertStreamEvent")
+		}
+		if route.Converter == ProviderConverter && route.IncomingPath != "/v1/models" && !slices.Contains(requiredHooks, "convertRequest") {
+			requiredHooks = append(requiredHooks, "convertRequest")
+		}
 	}
 	for _, hook := range requiredHooks {
 		has, hasErr := engine.HasCallablePath(context.Background(), hook)
@@ -889,6 +915,9 @@ func cloneMeta(meta Meta) Meta {
 	meta.Models = append([]string(nil), meta.Models...)
 	meta.AllowedHosts = append([]string(nil), meta.AllowedHosts...)
 	meta.Upstreams = slices.Clone(meta.Upstreams)
+	meta.Relay = slices.Clone(meta.Relay)
+	meta.ChannelConfig = cloneChannelConfig(meta.ChannelConfig)
+	meta.KeyHint = maps.Clone(meta.KeyHint)
 	meta.Routes = append([]Route(nil), meta.Routes...)
 	for index := range meta.Routes {
 		meta.Routes[index].Models = append([]string(nil), meta.Routes[index].Models...)
@@ -1030,7 +1059,7 @@ func decodeMeta(value any) (Meta, error) {
 	}
 	for field := range object {
 		switch field {
-		case "requiredCapabilities", "submitResponseTypes", "sortPriority", "website", "apiVersion", "key", "name", "icon", "description", "version", "author", "baseUrl", "channelTypes", "channelType", "compatibleChannelTypes", "models", "fetchMode", "allowedHosts", "upstreams", "routes", "protocols", "usageSchema", "usageExamples", "usageProfiles", "auth", "endpoints", "submitPaths", "actions":
+		case "requiredCapabilities", "submitResponseTypes", "sortPriority", "website", "apiVersion", "key", "name", "icon", "description", "version", "author", "baseUrl", "channelTypes", "channelType", "compatibleChannelTypes", "models", "fetchMode", "allowedHosts", "upstreams", "routes", "protocols", "relay", "channelConfig", "keyHint", "usageSchema", "usageExamples", "usageProfiles", "auth", "endpoints", "submitPaths", "actions":
 		default:
 			return Meta{}, &UnknownMetaFieldError{Field: field}
 		}
@@ -1141,6 +1170,9 @@ func decodeMeta(value any) (Meta, error) {
 	if err != nil {
 		return Meta{}, err
 	}
+	if err := decodeProviderMeta(object, &meta); err != nil {
+		return Meta{}, err
+	}
 	if usageSchema, exists := object["usageSchema"]; exists {
 		meta.UsageSchema, err = decodeUsageSchema(usageSchema)
 		if err != nil {
@@ -1208,6 +1240,9 @@ func ValidateV1Meta(meta Meta) error {
 }
 
 func normalizeV1Meta(meta *Meta) error {
+	if err := validateProviderMeta(*meta); err != nil {
+		return err
+	}
 	seenCapabilities := make(map[string]bool, len(meta.RequiredCapabilities))
 	for _, name := range meta.RequiredCapabilities {
 		if !HasCapability(name) || seenCapabilities[name] {
@@ -1220,10 +1255,14 @@ func normalizeV1Meta(meta *Meta) error {
 	}
 	seenUpstreams := make(map[string]bool, len(meta.Upstreams))
 	for _, kind := range meta.Upstreams {
-		if (kind != UpstreamKindVendor && kind != UpstreamKindAiGateway) || seenUpstreams[kind] {
+		canonical := kind
+		if kind == upstreamKindNewAPI {
+			canonical = UpstreamKindAiGateway
+		}
+		if (canonical != UpstreamKindVendor && canonical != UpstreamKindAiGateway) || seenUpstreams[canonical] {
 			return fmt.Errorf("unsupported or duplicate upstream kind %q", kind)
 		}
-		seenUpstreams[kind] = true
+		seenUpstreams[canonical] = true
 	}
 	if meta.SortPriority < math.MinInt32 || meta.SortPriority > math.MaxInt32 {
 		return fmt.Errorf("plugin meta sortPriority must be a signed 32-bit integer")

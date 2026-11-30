@@ -13,6 +13,48 @@ export const SUPPORTED_INDEX_VERSION = 1
 /** The gateway only runs task plugins today; other kinds are filtered out. */
 export const SUPPORTED_PLUGIN_KIND = 'task'
 
+export function marketplaceSourceKind(
+  indexUrl: string
+): 'official' | 'community' | 'third-party' {
+  if (
+    indexUrl ===
+    'https://raw.githubusercontent.com/QuantumNous/new-api-plugins/main/index.json'
+  ) {
+    return 'official'
+  }
+  if (
+    /^https:\/\/www\.newapi\.(ai|pro)\/api\/v1\/plugins\/index\.json$/.test(
+      indexUrl
+    )
+  ) {
+    return 'official'
+  }
+  if (
+    /^https:\/\/www\.newapi\.(ai|pro)\/api\/v1\/community\/index\.json$/.test(
+      indexUrl
+    )
+  ) {
+    return 'community'
+  }
+  return 'third-party'
+}
+
+export function matchesMarketplaceSearch(
+  plugin: MarketplacePlugin,
+  search: string
+): boolean {
+  return (
+    !search ||
+    plugin.name.toLowerCase().includes(search) ||
+    plugin.key.toLowerCase().includes(search) ||
+    plugin.code === search ||
+    Boolean(plugin.author?.toLowerCase().includes(search)) ||
+    Boolean(
+      plugin.models?.some((model) => model.toLowerCase().includes(search))
+    )
+  )
+}
+
 /**
  * Resolves a version's `path` against the index URL it was declared in, so the
  * same index works behind any raw prefix (GitHub raw, jsDelivr, a mirror).
@@ -64,10 +106,18 @@ export function parseMarketplaceIndex(payload: unknown): MarketplaceIndex {
   if (indexVersion > SUPPORTED_INDEX_VERSION) {
     throw new Error(`unsupported indexVersion ${indexVersion}`)
   }
+  const revoked = new Set<string>()
+  if (Array.isArray(raw.revoked)) {
+    for (const entry of raw.revoked) {
+      if (typeof entry?.sha256 === 'string') {
+        revoked.add(entry.sha256.trim().toLowerCase())
+      }
+    }
+  }
   const plugins: MarketplacePlugin[] = []
   if (Array.isArray(raw.plugins)) {
     for (const entry of raw.plugins) {
-      const plugin = parseMarketplacePlugin(entry)
+      const plugin = parseMarketplacePlugin(entry, revoked)
       if (plugin) plugins.push(plugin)
     }
   }
@@ -83,11 +133,14 @@ export function parseMarketplaceIndex(payload: unknown): MarketplaceIndex {
   }
 }
 
-function parseMarketplacePlugin(entry: unknown): MarketplacePlugin | null {
+function parseMarketplacePlugin(
+  entry: unknown,
+  revoked: ReadonlySet<string>
+): MarketplacePlugin | null {
   if (!entry || typeof entry !== 'object') return null
   const raw = entry as Record<string, unknown>
   const key = typeof raw.key === 'string' ? raw.key.trim() : ''
-  if (!key) return null
+  if (!key || raw.task === false || raw.transform === true) return null
 
   const versions: MarketplaceIndexVersion[] = []
   if (Array.isArray(raw.versions)) {
@@ -102,13 +155,15 @@ function parseMarketplacePlugin(entry: unknown): MarketplacePlugin | null {
       const kind =
         typeof rawVersion.kind === 'string' ? rawVersion.kind.trim() : ''
       if (kind && kind !== SUPPORTED_PLUGIN_KIND) continue
+      const sha256 =
+        typeof rawVersion.sha256 === 'string'
+          ? rawVersion.sha256.trim()
+          : undefined
+      if (sha256 && revoked.has(sha256.toLowerCase())) continue
       versions.push({
         version,
         path,
-        sha256:
-          typeof rawVersion.sha256 === 'string'
-            ? rawVersion.sha256.trim()
-            : undefined,
+        sha256,
         minApiVersion: Number.isFinite(Number(rawVersion.minApiVersion))
           ? Number(rawVersion.minApiVersion)
           : undefined,
@@ -171,6 +226,11 @@ function parseMarketplacePlugin(entry: unknown): MarketplacePlugin | null {
         ? raw.sortPriority
         : 0,
     website: getPluginWebsite(raw.website),
+    code:
+      typeof raw.code === 'string' && /^\d{8}$/.test(raw.code)
+        ? raw.code
+        : undefined,
+    author: typeof raw.author === 'string' ? raw.author : undefined,
     name: typeof raw.name === 'string' && raw.name ? raw.name : key,
     icon,
     iconFile,

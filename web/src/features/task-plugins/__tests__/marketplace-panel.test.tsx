@@ -10,7 +10,9 @@ vi.mock('../components/marketplace-install-dialog', () => ({
   MarketplaceInstallDialog: () => null,
 }))
 vi.mock('../components/marketplace-plugin-card', () => ({
-  MarketplacePluginCard: () => null,
+  MarketplacePluginCard: ({ plugin }: { plugin: { name: string } }) => (
+    <p>{plugin.name}</p>
+  ),
 }))
 vi.mock('../components/marketplace-sources-dialog', () => ({
   MarketplaceSourcesDialog: () => null,
@@ -92,9 +94,7 @@ describe('MarketplacePanel source switch', () => {
         name: primaryIndex.name,
       })
     ).toBeInTheDocument()
-    expect(
-      screen.getByText('Third-party — use at your own risk')
-    ).toBeInTheDocument()
+    expect(screen.getByText('Third-party')).toBeInTheDocument()
     expect(screen.queryByText('Official')).toBeNull()
     expect(screen.queryByText(PRIMARY_INDEX_URL)).toBeNull()
     expect(screen.queryByText(SECONDARY_INDEX_URL)).toBeNull()
@@ -150,20 +150,54 @@ describe('MarketplacePanel source switch', () => {
   test.each([
     'https://www.newapi.ai/api/v1/plugins/index.json',
     'https://raw.githubusercontent.com/QuantumNous/new-api-plugins/main/index.json',
-  ])(
-    'does not label an upstream project index as official: %s',
-    async (indexUrl) => {
-      installIndexFetchMock()
-      renderPanel([{ name: 'Upstream', index_url: indexUrl }])
+  ])('labels an official upstream index as official: %s', async (indexUrl) => {
+    installIndexFetchMock()
+    renderPanel([{ name: 'Upstream', index_url: indexUrl }])
 
-      await screen.findByRole('heading', { name: primaryIndex.name })
+    await screen.findByRole('heading', { name: primaryIndex.name })
 
-      expect(
-        screen.getByText('Third-party — use at your own risk')
-      ).toBeInTheDocument()
-      expect(screen.queryByText('Official')).toBeNull()
+    expect(screen.getByText('Official')).toBeInTheDocument()
+  })
+
+  test('finds MiniMax by plugin code in the community catalog', async () => {
+    const communityIndex = {
+      indexVersion: 1,
+      name: 'New API Community',
+      plugins: [
+        {
+          key: 'byaiden_minimax',
+          name: 'MiniMax',
+          code: '87723656',
+          latest: '2.1.0',
+          versions: [{ version: '2.1.0', path: 'files/minimax' }],
+        },
+        {
+          key: 'other',
+          name: 'Other plugin',
+          code: '10000001',
+          latest: '1.0.0',
+          versions: [{ version: '1.0.0', path: 'files/other' }],
+        },
+      ],
     }
-  )
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify(communityIndex)))
+    )
+    const user = userEvent.setup()
+    renderPanel([
+      {
+        name: 'Community',
+        index_url: 'https://www.newapi.ai/api/v1/community/index.json',
+      },
+    ])
+
+    expect(await screen.findByText('Other plugin')).toBeInTheDocument()
+    await user.type(screen.getByRole('searchbox'), '87723656')
+
+    expect(screen.getByText('MiniMax')).toBeInTheDocument()
+    expect(screen.queryByText('Other plugin')).toBeNull()
+  })
 
   test('revalidates the index instead of reusing a stale browser-cached copy', async () => {
     const staleIndex: MarketplaceIndex = { ...primaryIndex, name: 'Stale' }

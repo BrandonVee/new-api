@@ -164,7 +164,7 @@ describe('Ai-gateway channel task plugin extensions', () => {
     expect(plugins.filter(supportsAiGatewayUpstream).map((p) => p.key)).toEqual(
       ['doubao', 'kling']
     )
-    expect(supportsAiGatewayUpstream({ upstreams: ['new_api'] })).toBe(false)
+    expect(supportsAiGatewayUpstream({ upstreams: ['new_api'] })).toBe(true)
     expect(supportsAiGatewayUpstream({ upstreams: null })).toBe(false)
     expect(supportsAiGatewayUpstream({})).toBe(false)
   })

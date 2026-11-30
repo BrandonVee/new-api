@@ -12,6 +12,7 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from '@/components/ui/empty'
+import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 
@@ -19,6 +20,7 @@ import { listMarketplaceSources, listTaskPlugins } from '../api'
 import {
   deriveInstallState,
   indexHasIntegrityHashes,
+  matchesMarketplaceSearch,
   parseMarketplaceIndex,
 } from '../lib/marketplace'
 import type { MarketplaceIndex, MarketplaceSource } from '../types'
@@ -27,12 +29,14 @@ import {
   type MarketplaceInstallTarget,
 } from './marketplace-install-dialog'
 import { MarketplacePluginCard } from './marketplace-plugin-card'
+import { MarketplaceSourceBadge } from './marketplace-source-badge'
 import { MarketplaceSourcesDialog } from './marketplace-sources-dialog'
 
 export function MarketplacePanel() {
   const { t } = useTranslation()
   const [sourcesOpen, setSourcesOpen] = useState(false)
   const [selectedSourceUrl, setSelectedSourceUrl] = useState('')
+  const [search, setSearch] = useState('')
   const [installTarget, setInstallTarget] =
     useState<MarketplaceInstallTarget | null>(null)
 
@@ -56,12 +60,13 @@ export function MarketplacePanel() {
     enabled: Boolean(selectedSource),
     retry: false,
     meta: { errorToast: false },
-    queryFn: async (): Promise<MarketplaceIndex> => {
+    queryFn: async ({ signal }): Promise<MarketplaceIndex> => {
       if (!selectedSource) throw new Error('marketplace source is not selected')
       // Revalidate so the hashes checked at install time are the host's
       // current ones rather than a copy cached before a republish.
       const response = await fetch(selectedSource.index_url, {
         cache: 'no-cache',
+        signal,
       })
       if (!response.ok) {
         throw new Error(
@@ -78,11 +83,16 @@ export function MarketplacePanel() {
     <>
       <div className='h-full space-y-4 overflow-y-auto'>
         <div className='flex flex-wrap items-center justify-between gap-2'>
-          <p className='text-muted-foreground text-sm'>
-            {t(
-              'Plugin indexes are fetched by your browser. Installing runs the same review and admission pipeline as a manual upload.'
-            )}
-          </p>
+          {selectedSource && (
+            <Input
+              type='search'
+              className='w-full sm:max-w-xs'
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder={t('Search plugins by name, model, author or code')}
+              aria-label={t('Search plugins by name, model, author or code')}
+            />
+          )}
           <div className='flex shrink-0 gap-2'>
             <Button
               variant='outline'
@@ -153,6 +163,7 @@ export function MarketplacePanel() {
             isLoading={indexQuery.isLoading}
             error={indexQuery.error}
             installed={installedQuery.data ?? []}
+            search={search.trim().toLowerCase()}
             onInstall={setInstallTarget}
           />
         )}
@@ -179,6 +190,7 @@ type MarketplaceSourceSectionProps = {
   isLoading: boolean
   error: Error | null
   installed: Awaited<ReturnType<typeof listTaskPlugins>>
+  search: string
   onInstall: (target: MarketplaceInstallTarget) => void
 }
 
@@ -187,6 +199,10 @@ function MarketplaceSourceSection(props: MarketplaceSourceSectionProps) {
   const missingHashes = props.index
     ? !indexHasIntegrityHashes(props.index)
     : false
+  const plugins =
+    props.index?.plugins.filter((plugin) =>
+      matchesMarketplaceSearch(plugin, props.search)
+    ) ?? []
 
   return (
     <section className='space-y-3'>
@@ -194,9 +210,7 @@ function MarketplaceSourceSection(props: MarketplaceSourceSectionProps) {
         <h3 className='text-sm font-semibold'>
           {props.index?.name || props.source.name}
         </h3>
-        <Badge variant='destructive'>
-          {t('Third-party — use at your own risk')}
-        </Badge>
+        <MarketplaceSourceBadge indexUrl={props.source.index_url} />
         {missingHashes && (
           <Badge variant='destructive'>
             <TriangleAlert aria-hidden='true' />
@@ -232,9 +246,17 @@ function MarketplaceSourceSection(props: MarketplaceSourceSectionProps) {
         </p>
       )}
 
-      {props.index && props.index.plugins.length > 0 && (
+      {props.index &&
+        props.index.plugins.length > 0 &&
+        plugins.length === 0 && (
+          <p className='text-muted-foreground text-sm'>
+            {t('No matching plugins')}
+          </p>
+        )}
+
+      {plugins.length > 0 && (
         <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3'>
-          {props.index.plugins.map((plugin) => {
+          {plugins.map((plugin) => {
             const installState = deriveInstallState(plugin, props.installed)
             return (
               <MarketplacePluginCard

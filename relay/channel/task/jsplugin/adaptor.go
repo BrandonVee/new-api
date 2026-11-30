@@ -1199,7 +1199,7 @@ func (a *TaskAdaptor) channelSetting() kitdto.ChannelSettings {
 // every auth type instead of running the plugin's vendor auth scheme.
 func (a *TaskAdaptor) applyUpstreamCredentials(ctx map[string]any, channelType int, key, proxy string) error {
 	if channelType == constant.ChannelTypeAiGateway {
-		ctx["upstream"] = map[string]any{"kind": pluginruntime.UpstreamKindAiGateway}
+		ctx["upstream"] = map[string]any{"kind": a.plugin.Meta.GatewayUpstreamKind()}
 		ctx["auth"] = map[string]any{"authHeader": "Bearer " + key}
 		ctx["authHeader"] = "Bearer " + key
 		ctx["apiKey"] = key

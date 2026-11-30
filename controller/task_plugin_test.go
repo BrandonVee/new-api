@@ -1173,7 +1173,9 @@ func TestGetTaskPluginMarketplaceSourcesDefaultWhenUnset(t *testing.T) {
 	}
 	require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &response))
 	require.True(t, response.Success)
-	require.Equal(t, []setting.TaskPluginMarketplaceSource{}, response.Data)
+	assert.Contains(t, response.Data, setting.TaskPluginMarketplaceSource{
+		Name: "Community", IndexURL: "https://www.newapi.ai/api/v1/community/index.json",
+	})
 	var count int64
 	require.NoError(t, model.DB.Model(&model.Option{}).Where("key = ?", setting.TaskPluginMarketplaceSourcesKey).Count(&count).Error)
 	assert.Zero(t, count)

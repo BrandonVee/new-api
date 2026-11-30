@@ -55,7 +55,11 @@ export function readTaskExtendPluginKeys(
 export function supportsAiGatewayUpstream(
   plugin: Pick<TaskPluginOption, 'upstreams'>
 ): boolean {
-  return plugin.upstreams?.includes('ai_gateway') ?? false
+  return (
+    plugin.upstreams?.some(
+      (kind) => kind === 'ai_gateway' || kind === 'new_api'
+    ) ?? false
+  )
 }
 
 export function getChannelPluginExtensions(

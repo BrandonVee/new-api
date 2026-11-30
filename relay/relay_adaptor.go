@@ -32,6 +32,7 @@ import (
 	"github.com/BrandonVee/ai-gateway/relay/channel/openai"
 	"github.com/BrandonVee/ai-gateway/relay/channel/palm"
 	"github.com/BrandonVee/ai-gateway/relay/channel/perplexity"
+	"github.com/BrandonVee/ai-gateway/relay/channel/providerplugin"
 	"github.com/BrandonVee/ai-gateway/relay/channel/replicate"
 	"github.com/BrandonVee/ai-gateway/relay/channel/siliconflow"
 	"github.com/BrandonVee/ai-gateway/relay/channel/sub2api"
@@ -123,6 +124,8 @@ func GetAdaptor(apiType int) channel.Adaptor {
 		return &sub2api.Adaptor{}
 	case constant.APITypeAiGateway:
 		return &aigateway.Adaptor{}
+	case constant.APITypeProviderPlugin:
+		return &providerplugin.Adaptor{}
 	}
 	return nil
 }
