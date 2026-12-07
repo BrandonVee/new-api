@@ -41,12 +41,15 @@ export function HomeFAQ() {
   ]
 
   return (
-    <section className='gateway-section' aria-labelledby='gateway-faq-title'>
-      <div className='gateway-container grid gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20'>
-        <div className='gateway-section-heading mb-0 text-left'>
+    <section
+      id='faq'
+      className='gateway-section service-faq'
+      aria-labelledby='gateway-faq-title'
+    >
+      <div className='gateway-container service-narrow'>
+        <header className='service-heading'>
           <h2 id='gateway-faq-title'>{t('Frequently asked questions')}</h2>
-          <p>{t('A few things to know before your first request.')}</p>
-        </div>
+        </header>
         <Accordion className='gateway-faq min-w-0' defaultValue={['sdk']}>
           {questions.map((item) => (
             <AccordionItem key={item.id} value={item.id}>

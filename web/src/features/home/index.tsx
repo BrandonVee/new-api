@@ -1,20 +1,21 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { PublicLayout } from '@/components/layout'
 import { Footer } from '@/components/layout/components/footer'
+import { PublicLayout } from '@/components/layout/components/public-layout'
 import { RichContent } from '@/components/rich-content'
 import { useTheme } from '@/context/theme-provider'
 import { useStatus } from '@/hooks/use-status'
+import { useSystemConfig } from '@/hooks/use-system-config'
+import { DEFAULT_SYSTEM_NAME, KAIMING_ENERGY_BRAND_LOGO } from '@/lib/constants'
 import { isLikelyHtml } from '@/lib/content-format'
 import { useAuthStore } from '@/stores/auth-store'
 
-import '@/styles/gateway-home.css'
-
-import { CTA, Features, Hero, HowItWorks, Stats } from './components'
+import { CTA, Hero, HowItWorks } from './components'
 import { HomeFAQ } from './components/sections/faq'
 import { ModelShowcase } from './components/sections/model-showcase'
-import { Multimodal } from './components/sections/multimodal'
+import { ServiceOfferings } from './components/sections/service-offerings'
+import { WeChatCodes } from './components/sections/wechat'
 import { useHomePageContent } from './hooks'
 
 export function Home() {
@@ -24,6 +25,7 @@ export function Home() {
   const isAuthenticated = useAuthStore((state) => !!state.auth.user)
   const { content, isLoaded, isUrl } = useHomePageContent()
   const { status } = useStatus()
+  const { systemName } = useSystemConfig()
   const serverAddress = status?.server_address
   const baseUrl =
     typeof serverAddress === 'string' && serverAddress.trim()
@@ -53,8 +55,8 @@ export function Home() {
 
   if (!isLoaded) {
     return (
-      <PublicLayout showMainContainer={false}>
-        <main className='flex min-h-screen items-center justify-center'>
+      <PublicLayout appearance='gateway' showMainContainer={false}>
+        <main className='flex min-h-[calc(100svh-75px)] items-center justify-center'>
           <div className='text-muted-foreground'>{t('Loading...')}</div>
         </main>
       </PublicLayout>
@@ -64,7 +66,7 @@ export function Home() {
   if (content) {
     if (isUrl) {
       return (
-        <PublicLayout showMainContainer={false}>
+        <PublicLayout appearance='gateway' showMainContainer={false}>
           {/*
             allow-top-navigation-by-user-activation: the custom home page URL is
             admin-configured (trusted); this lets its target="_top" nav/menu links
@@ -76,7 +78,7 @@ export function Home() {
           <iframe
             ref={iframeRef}
             src={content}
-            className='h-screen w-full border-none'
+            className='block h-[calc(100svh-75px)] w-full border-none'
             title={t('Custom Home Page')}
             sandbox='allow-forms allow-popups allow-popups-to-escape-sandbox allow-scripts allow-top-navigation-by-user-activation'
             onLoad={syncIframePreferences}
@@ -89,7 +91,7 @@ export function Home() {
 
     if (contentIsHtml) {
       return (
-        <PublicLayout showMainContainer={false}>
+        <PublicLayout appearance='gateway' showMainContainer={false}>
           <RichContent
             mode='html'
             htmlVariant='isolated'
@@ -101,7 +103,7 @@ export function Home() {
     }
 
     return (
-      <PublicLayout>
+      <PublicLayout appearance='gateway'>
         <div className='mx-auto max-w-6xl px-4 py-8'>
           <RichContent
             mode='markdown'
@@ -113,24 +115,43 @@ export function Home() {
     )
   }
 
+  const siteName =
+    systemName === DEFAULT_SYSTEM_NAME ? t('Kaiming Energy') : systemName
   return (
-    <div className='gateway-home'>
-      <PublicLayout
-        showMainContainer={false}
-        headerProps={{ className: 'gateway-home-header' }}
-      >
-        <main>
-          <Hero isAuthenticated={isAuthenticated} />
-          <Stats />
-          <HowItWorks baseUrl={baseUrl} isAuthenticated={isAuthenticated} />
-          <ModelShowcase />
-          <Multimodal />
-          <Features />
-          <HomeFAQ />
-          <CTA isAuthenticated={isAuthenticated} />
-        </main>
-        <Footer />
-      </PublicLayout>
-    </div>
+    <PublicLayout appearance='gateway' showMainContainer={false}>
+      <main id='top'>
+        <Hero />
+        <ModelShowcase />
+        <ServiceOfferings />
+        <HowItWorks baseUrl={baseUrl} isAuthenticated={isAuthenticated} />
+        <HomeFAQ />
+        <CTA />
+      </main>
+      <Footer
+        className='gateway-site-footer'
+        name={siteName}
+        logo={KAIMING_ENERGY_BRAND_LOGO}
+        description={t('AI model platform')}
+        contactContent={<WeChatCodes />}
+        columns={[
+          {
+            title: t('Products'),
+            links: [
+              { text: t('Model Square'), href: '#models' },
+              { text: t('Membership benefits'), href: '#vip' },
+              { text: t('Integration guide'), href: '#guide' },
+            ],
+          },
+          {
+            title: t('Help'),
+            links: [
+              { text: t('Frequently asked questions'), href: '#faq' },
+              { text: t('Enterprise inquiries'), href: '#cooperation' },
+              { text: t('WeChat'), href: '#wechat' },
+            ],
+          },
+        ]}
+      />
+    </PublicLayout>
   )
 }

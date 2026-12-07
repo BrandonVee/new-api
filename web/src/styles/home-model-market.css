@@ -1,0 +1,99 @@
+.gateway-home .gateway-market {
+  padding-block: clamp(3.75rem, 7vw, 5.5rem) clamp(4rem, 7.5vw, 6rem);
+  scroll-margin-top: 74px;
+  background: var(--gateway-paper);
+}
+
+.gateway-market-heading > span {
+  display: inline-block;
+  margin-bottom: 10px;
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.gateway-market-layout {
+  display: grid;
+  align-items: start;
+  gap: 24px;
+}
+
+.gateway-market-main {
+  display: grid;
+  gap: 14px;
+}
+
+.gateway-market-main [data-slot='card'] {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: none;
+}
+
+.gateway-market-main input {
+  height: 44px;
+  border-radius: 10px;
+  border-color: var(--border);
+  background: var(--card);
+}
+
+.gateway-market-sidebar {
+  position: sticky;
+  top: 90px;
+  max-height: calc(100dvh - 106px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.gateway-market-sidebar [data-slot='collapsible-content'] > div {
+  flex-direction: column;
+  gap: 2px;
+}
+
+.gateway-market-sidebar button[aria-pressed] {
+  justify-content: flex-start;
+  min-height: 28px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.gateway-market-sidebar button[aria-pressed]::before {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  border: 1px solid var(--gateway-art-line);
+  border-radius: 50%;
+  content: '';
+}
+
+.gateway-market-sidebar button[aria-pressed='true']::before {
+  border: 4px solid var(--primary);
+}
+
+.gateway-market-sidebar button[aria-pressed='true'] {
+  color: var(--secondary-foreground);
+  background: var(--secondary);
+}
+
+.gateway-market-sidebar
+  button[aria-pressed]
+  > span:last-child:not(:first-child) {
+  margin-inline-start: auto;
+}
+
+@media (min-width: 1024px) {
+  .gateway-market-layout {
+    grid-template-columns: 248px minmax(0, 1fr);
+  }
+
+  .gateway-market-main .grid:has(> [data-slot='card']) {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 315px), 1fr));
+  }
+}
+
+@media (max-width: 639px) {
+  .gateway-market-heading {
+    margin-bottom: 24px;
+  }
+}

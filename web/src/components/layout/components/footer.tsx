@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { Fragment, useMemo } from 'react'
+import { Fragment, type ReactNode, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useStatus } from '@/hooks/use-status'
@@ -26,6 +26,8 @@ interface FooterProps {
   name?: string
   columns?: FooterColumnProps[]
   copyright?: string
+  description?: string
+  contactContent?: ReactNode
   className?: string
 }
 
@@ -34,12 +36,12 @@ function FooterLinkItem(props: { link: FooterLink }) {
   const isExternal = props.link.href.startsWith('http')
   const label = t(props.link.text)
 
-  if (isExternal) {
+  if (isExternal || props.link.href.startsWith('#')) {
     return (
       <a
         href={props.link.href}
-        target='_blank'
-        rel='noopener noreferrer'
+        target={isExternal ? '_blank' : undefined}
+        rel={isExternal ? 'noopener noreferrer' : undefined}
         className='text-muted-foreground hover:text-foreground text-sm transition-colors duration-200'
       >
         {label}
@@ -119,23 +121,25 @@ function UsageGuidelinesLink(props: { inline?: boolean }) {
 
 function ContactEmailLinks() {
   const { t } = useTranslation()
-  const customerServiceEmail = 'kf@kaimingenergy.com'
-  const complaintEmail = 'complaint@kaimingenergy.com'
+  const contacts = [
+    { label: t('Customer service email'), email: 'kf@kaimingenergy.com' },
+    { label: t('Complaint email'), email: 'complaint@kaimingenergy.com' },
+  ]
 
   return (
-    <div className='text-muted-foreground flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm sm:justify-start'>
-      <a
-        href={`mailto:${customerServiceEmail}`}
-        className='hover:text-foreground break-all transition-colors'
-      >
-        {t('Customer service email')}: {customerServiceEmail}
-      </a>
-      <a
-        href={`mailto:${complaintEmail}`}
-        className='hover:text-foreground break-all transition-colors'
-      >
-        {t('Complaint email')}: {complaintEmail}
-      </a>
+    <div
+      data-slot='contact-email-links'
+      className='text-muted-foreground flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm sm:justify-start'
+    >
+      {contacts.map((contact) => (
+        <a
+          key={contact.email}
+          href={`mailto:${contact.email}`}
+          className='hover:text-foreground break-all transition-colors'
+        >
+          <span>{contact.label}:</span> {contact.email}
+        </a>
+      ))}
     </div>
   )
 }
@@ -150,8 +154,11 @@ export function Footer(props: FooterProps) {
     demoSiteEnabled,
   } = useSystemConfig()
 
-  const displayLogo = systemLogo || props.logo || DEFAULT_LOGO
-  const displayName = systemName || props.name || DEFAULT_SYSTEM_NAME
+  const displayLogo =
+    systemLogo && systemLogo !== DEFAULT_LOGO
+      ? systemLogo
+      : (props.logo ?? DEFAULT_LOGO)
+  const displayName = props.name || systemName || DEFAULT_SYSTEM_NAME
   const isDemoSiteMode = Boolean(demoSiteEnabled)
   const currentYear = new Date().getFullYear()
   const docsLink = resolveDocsLink(status?.docs_link)
@@ -292,12 +299,12 @@ export function Footer(props: FooterProps) {
               </span>
             </Link>
             <p className='text-muted-foreground/60 mt-3 max-w-[200px] text-xs leading-relaxed'>
-              {t('Powerful API Management Platform')}
+              {props.description ?? t('Powerful API Management Platform')}
             </p>
           </div>
 
           {/* Links columns */}
-          {isDemoSiteMode && (
+          {(props.columns || isDemoSiteMode) && (
             <div className='grid grid-cols-2 gap-8 md:gap-16'>
               {displayColumns.map((column) => (
                 <div key={column.title}>
@@ -317,8 +324,21 @@ export function Footer(props: FooterProps) {
           )}
         </div>
 
-        <div className='mt-8'>
+        <div
+          data-slot={props.contactContent ? 'footer-contact' : undefined}
+          className={cn(
+            'mt-8',
+            props.contactContent &&
+              'bg-muted/40 grid gap-6 rounded-2xl border p-6 md:grid-cols-2'
+          )}
+        >
+          {props.contactContent && (
+            <h2 className='text-lg font-semibold md:col-span-2'>
+              {t('footer.columns.about.links.contact')}
+            </h2>
+          )}
           <ContactEmailLinks />
+          {props.contactContent}
         </div>
 
         {/* Copyright + optional legal links inline on the left, usage guidelines

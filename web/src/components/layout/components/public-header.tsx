@@ -12,6 +12,11 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useNotifications } from '@/hooks/use-notifications'
 import { useSystemConfig } from '@/hooks/use-system-config'
 import { useTopNavLinks } from '@/hooks/use-top-nav-links'
+import {
+  DEFAULT_LOGO,
+  DEFAULT_SYSTEM_NAME,
+  KAIMING_ENERGY_BRAND_LOGO,
+} from '@/lib/constants'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -27,7 +32,12 @@ type AuthPromptTarget = {
 }
 
 export interface PublicHeaderProps {
+  appearance?: 'gateway'
   navLinks?: TopNavLink[]
+  sectionLinks?: TopNavLink[]
+  fallbackLogo?: string
+  siteSubtitle?: string
+  signInLabel?: string
   mobileLinks?: TopNavLink[]
   navContent?: React.ReactNode
   showThemeSwitch?: boolean
@@ -77,12 +87,27 @@ export function PublicHeader(props: PublicHeaderProps) {
 
   const user = auth.user
   const isAuthenticated = !!user
-  const displaySiteName = customSiteName || systemName
-  const links = dynamicLinks.length > 0 ? dynamicLinks : navLinks
+  const branded = props.appearance === 'gateway'
+  const defaultSiteName =
+    branded && systemName === DEFAULT_SYSTEM_NAME
+      ? t('Kaiming Energy')
+      : systemName
+  const displaySiteName = customSiteName || defaultSiteName
+  const fallbackLogo = branded ? KAIMING_ENERGY_BRAND_LOGO : DEFAULT_LOGO
+  const siteSubtitle =
+    props.siteSubtitle ?? (branded ? t('AI model platform') : undefined)
+  const signInLabel =
+    props.signInLabel ?? (branded ? t('Sign in / Register') : t('Sign in'))
+  const links =
+    props.sectionLinks ?? (dynamicLinks.length > 0 ? dynamicLinks : navLinks)
 
   let logoContent: ReactNode = (
     <HeaderLogo
-      src={systemLogo}
+      src={
+        systemLogo === DEFAULT_LOGO
+          ? (props.fallbackLogo ?? fallbackLogo)
+          : systemLogo
+      }
       loading={loading}
       logoLoaded={logoLoaded}
       className='size-full rounded-lg object-contain'
@@ -97,7 +122,7 @@ export function PublicHeader(props: PublicHeaderProps) {
       className='h-8 rounded-lg px-3.5 text-xs font-medium'
       render={<Link to='/sign-in' />}
     >
-      {t('Sign in')}
+      {signInLabel}
     </Button>
   )
   if (isAuthenticated) authContent = <ProfileDropdown />
@@ -183,6 +208,7 @@ export function PublicHeader(props: PublicHeaderProps) {
       <header
         className={cn(
           'pointer-events-none fixed inset-x-0 top-0 z-50',
+          branded && 'gateway-home-header',
           props.className
         )}
       >
@@ -211,14 +237,21 @@ export function PublicHeader(props: PublicHeaderProps) {
                   {logoContent}
                 </div>
                 {showSiteName && (
-                  <span
-                    className='max-w-48 truncate text-sm font-semibold tracking-tight'
-                    title={displaySiteName}
-                  >
-                    {loading ? (
-                      <Skeleton className='h-4 w-16' />
-                    ) : (
-                      displaySiteName
+                  <span className='flex min-w-0 flex-col'>
+                    <span
+                      className='max-w-48 truncate text-sm font-semibold tracking-tight'
+                      title={displaySiteName}
+                    >
+                      {loading ? (
+                        <Skeleton className='h-4 w-16' />
+                      ) : (
+                        displaySiteName
+                      )}
+                    </span>
+                    {siteSubtitle && (
+                      <small className='text-muted-foreground truncate text-[10.5px] tracking-wider'>
+                        {siteSubtitle}
+                      </small>
                     )}
                   </span>
                 )}
@@ -228,14 +261,14 @@ export function PublicHeader(props: PublicHeaderProps) {
             {/* Desktop nav */}
             <div className='hidden min-w-0 items-center gap-0.5 lg:flex'>
               {links.map((link) => {
-                if (link.external) {
+                if (link.external || link.href.startsWith('#')) {
                   return (
                     <a
                       key={`${link.title}:${link.href}`}
                       href={link.href}
                       title={t(link.title)}
-                      target='_blank'
-                      rel='noopener noreferrer'
+                      target={link.external ? '_blank' : undefined}
+                      rel={link.external ? 'noopener noreferrer' : undefined}
                       aria-disabled={link.disabled}
                       tabIndex={link.disabled ? -1 : undefined}
                       onClick={(event) => handleNavLinkClick(event, link)}
@@ -252,6 +285,7 @@ export function PublicHeader(props: PublicHeaderProps) {
                   <Link
                     key={`${link.title}:${link.href}`}
                     to={link.href}
+                    activeOptions={{ exact: link.href === '/' }}
                     title={t(link.title)}
                     disabled={link.disabled}
                     onClick={(event) => handleNavLinkClick(event, link)}
@@ -292,10 +326,14 @@ export function PublicHeader(props: PublicHeaderProps) {
                   {authContent}
                 </>
               )}
+              {props.rightContent}
             </div>
 
             {/* Mobile: compact actions + hamburger */}
             <div className='flex shrink-0 items-center gap-2 lg:hidden'>
+              {(branded || props.sectionLinks) && showLanguageSwitcher && (
+                <LanguageSwitcher />
+              )}
               {showThemeSwitch && <ThemeSwitch />}
               {showAuthButtons && !loading && isAuthenticated && (
                 <ProfileDropdown />
@@ -348,7 +386,7 @@ export function PublicHeader(props: PublicHeaderProps) {
             : 'pointer-events-none opacity-0'
         )}
       >
-        <div className='flex h-full flex-col justify-between px-8 pt-20 pb-10'>
+        <div className='flex h-full flex-col justify-between overflow-y-auto px-8 pt-20 pb-10'>
           <nav className='flex flex-col gap-1'>
             {links.map((link, i) => {
               const linkClassName = cn(
@@ -361,13 +399,13 @@ export function PublicHeader(props: PublicHeaderProps) {
               const transitionStyle = {
                 transitionDelay: mobileOpen ? `${100 + i * 50}ms` : '0ms',
               }
-              if (link.external) {
+              if (link.external || link.href.startsWith('#')) {
                 return (
                   <a
                     key={`${link.title}:${link.href}`}
                     href={link.href}
-                    target='_blank'
-                    rel='noopener noreferrer'
+                    target={link.external ? '_blank' : undefined}
+                    rel={link.external ? 'noopener noreferrer' : undefined}
                     aria-disabled={link.disabled}
                     tabIndex={link.disabled ? -1 : undefined}
                     onClick={(event) => handleNavLinkClick(event, link, true)}
@@ -382,6 +420,7 @@ export function PublicHeader(props: PublicHeaderProps) {
                 <Link
                   key={`${link.title}:${link.href}`}
                   to={link.href}
+                  activeOptions={{ exact: link.href === '/' }}
                   disabled={link.disabled}
                   onClick={(event) => handleNavLinkClick(event, link, true)}
                   className={linkClassName}
@@ -408,7 +447,7 @@ export function PublicHeader(props: PublicHeaderProps) {
                 onClick={() => setMobileOpen(false)}
                 className='bg-foreground text-background inline-flex h-10 items-center justify-center rounded-lg text-sm font-medium transition-opacity hover:opacity-90 active:opacity-80'
               >
-                {isAuthenticated ? t('Go to Dashboard') : t('Sign in')}
+                {isAuthenticated ? t('Go to Dashboard') : signInLabel}
               </Link>
             )}
           </div>

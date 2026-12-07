@@ -7,10 +7,12 @@ import {
   PricingToolbar,
   type PricingToolbarProps,
 } from '../components/pricing-toolbar'
+import { SearchBar } from '../components/search-bar'
 import type { PricingModel } from '../types'
 
 function toolbarProps(): PricingToolbarProps {
   return {
+    searchControl: <SearchBar value='' onChange={vi.fn()} onClear={vi.fn()} />,
     filteredCount: 2,
     totalCount: 2,
     sortBy: 'name',
@@ -168,16 +170,38 @@ describe('pricing controls', () => {
     )
   })
 
-  it('selects price sorting from the shared dropdown', async () => {
-    const props = toolbarProps()
-    const user = userEvent.setup()
-    render(<PricingToolbar {...props} />)
-    await user.click(screen.getByRole('button', { name: 'Name' }))
-    await user.click(
-      screen.getByRole('menuitem', { name: 'Input Price: Low to High' })
-    )
-    expect(props.onSortChange).toHaveBeenCalledWith('input-price-low')
-  })
+  it.each([false, true])(
+    'exposes the current sort and selects a price order when price display controls are visible=%s',
+    async (showPriceControls) => {
+      const props = toolbarProps()
+      const user = userEvent.setup()
+      const { rerender } = render(
+        <PricingToolbar {...props} showPriceControls={showPriceControls} />
+      )
+      const trigger = screen.getByRole('button', { name: 'Name' })
+      trigger.focus()
+      await user.keyboard('{Enter}')
+      expect(
+        screen.getByRole('menuitemradio', { name: 'Name' })
+      ).toHaveAttribute('aria-checked', 'true')
+      await user.click(
+        screen.getByRole('menuitemradio', { name: 'Input Price: Low to High' })
+      )
+      expect(props.onSortChange).toHaveBeenCalledWith('input-price-low')
+      rerender(
+        <PricingToolbar
+          {...props}
+          sortBy='input-price-low'
+          showPriceControls={showPriceControls}
+        />
+      )
+      const updatedTrigger = screen.getByRole('button', {
+        name: 'Input Price: Low to High',
+      })
+      expect(updatedTrigger).toHaveFocus()
+      expect(updatedTrigger).toHaveAttribute('aria-expanded', 'false')
+    }
+  )
 
   it('opens mobile filters from the left, selects a group, and restores focus on close', async () => {
     const props = toolbarProps()

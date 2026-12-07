@@ -1,0 +1,260 @@
+.gateway-home {
+  .service-heading {
+    max-width: 45rem;
+    margin: 0 auto 36px;
+    text-align: center;
+  }
+  .service-heading > p,
+  .service-tag {
+    color: var(--primary);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+  }
+  .service-heading > p {
+    margin-bottom: 9px;
+  }
+  .service-heading h2 {
+    font-family: var(--font-serif);
+    font-size: clamp(1.5rem, 2.5vw, 1.95rem);
+    font-weight: 700;
+    line-height: 1.45;
+    text-wrap: balance;
+  }
+  .service-heading > div,
+  .service-member-panel p,
+  .service-benefit p,
+  .service-contact p,
+  .service-guide-card p {
+    color: var(--muted-foreground);
+    font-size: 0.875rem;
+    line-height: 1.75;
+  }
+  .service-heading > div {
+    margin-top: 10px;
+  }
+  .service-membership,
+  .service-cooperation,
+  .service-faq {
+    background: var(--gateway-paper);
+  }
+  .service-enterprise,
+  .service-payments,
+  .service-guide {
+    background: var(--background);
+  }
+  .service-membership,
+  .service-enterprise,
+  .service-cooperation,
+  .service-cta {
+    border-block: 1px solid var(--border);
+  }
+  .service-plans {
+    background: var(--card);
+  }
+  .service-membership {
+    background-image: radial-gradient(
+      ellipse at 12% 0%,
+      var(--secondary),
+      transparent 60%
+    );
+  }
+  .service-enterprise {
+    background: linear-gradient(var(--background), var(--gateway-paper));
+    border-top: none;
+  }
+  .service-feature-grid,
+  .service-group-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 16px;
+  }
+  .service-group-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+    margin-bottom: 24px;
+  }
+  .service-group {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    padding: 24px 14px 16px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--card);
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .service-group:hover,
+  .service-wallet-link:hover {
+    border-color: var(--primary);
+  }
+  .service-group strong {
+    font-size: 14px;
+  }
+  .service-tag {
+    position: absolute;
+    top: -10px;
+    padding: 2px 10px;
+    border: 1px solid var(--border);
+    border-radius: 30px;
+    background: var(--secondary);
+    letter-spacing: 0;
+    line-height: 16px;
+  }
+  .service-group small {
+    color: var(--muted-foreground);
+  }
+  .service-ratio,
+  .service-step-number {
+    color: var(--primary);
+    font-family: var(--font-serif);
+    font-size: 30px;
+    font-weight: 700;
+  }
+  .service-member-panel,
+  .service-benefit,
+  .service-contact,
+  .service-guide-card {
+    padding: clamp(20px, 2vw, 30px);
+    border: 1px solid var(--border);
+    box-shadow: none;
+  }
+  .service-member-panel {
+    height: 100%;
+    background: var(--gateway-paper);
+    gap: 10px;
+    overflow-wrap: anywhere;
+  }
+  .service-member-panel h3,
+  .service-benefit h3,
+  .service-guide-card h3,
+  .service-contact h3 {
+    font-size: 1.125rem;
+    font-weight: 650;
+  }
+  .service-plan-action {
+    margin-top: 22px;
+    text-align: center;
+  }
+  .service-plan-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    width: 100%;
+    gap: 12px;
+  }
+  .service-member-panel dl {
+    display: grid;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+  .service-member-panel dl > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 13px;
+  }
+  .service-member-panel dt {
+    color: var(--muted-foreground);
+  }
+  .service-benefit,
+  .service-guide-card {
+    gap: 8px;
+  }
+  .service-symbol,
+  .service-wallet-link svg {
+    box-sizing: content-box;
+    width: 22px;
+    height: 22px;
+    padding: 10px;
+    border-radius: 10px;
+    background: var(--secondary);
+    color: var(--primary);
+  }
+  .service-enterprise-action {
+    margin-top: 24px;
+    text-align: center;
+  }
+  .service-wallet-link {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--gateway-paper);
+    font-size: 14px;
+    font-weight: 650;
+  }
+  .service-wallet-link svg {
+    background: var(--primary);
+    color: var(--primary-foreground);
+  }
+  .service-contact,
+  .gateway-container.service-narrow,
+  .service-sdk {
+    max-width: 900px;
+    margin-inline: auto;
+  }
+  .service-contact {
+    align-items: center;
+    gap: 12px;
+    text-align: center;
+  }
+  .service-guide-card {
+    height: 100%;
+    background: var(--gateway-paper);
+  }
+  .service-guide-card [data-slot='button'] {
+    align-self: start;
+    margin-top: auto;
+    padding-inline: 0;
+    white-space: normal;
+    text-align: start;
+  }
+  .service-step-number {
+    line-height: 1.1;
+  }
+  .service-sdk {
+    margin-top: 30px;
+  }
+  .service-faq .gateway-faq {
+    border-block: 1px solid var(--border);
+  }
+  .service-faq [aria-expanded='true'] {
+    color: var(--primary);
+  }
+  .service-cta {
+    padding-block: clamp(2.5rem, 5vw, 4rem);
+    background:
+      radial-gradient(ellipse at 75% 0%, var(--secondary), transparent 68%),
+      var(--gateway-paper);
+  }
+  .service-cta-inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+  }
+  .gateway-home
+    :is(#membership, #enterpriseJoin, #gateway-example, #get-started) {
+    scroll-margin-top: 88px;
+  }
+  @media (max-width: 700px) {
+    .service-feature-grid {
+      grid-template-columns: 1fr;
+    }
+    .service-heading {
+      margin-bottom: 24px;
+    }
+    .service-group-grid {
+      column-gap: 12px;
+      row-gap: 22px;
+    }
+  }
+}

@@ -1,11 +1,76 @@
+body:not([data-theme-preset]):has(.gateway-console) {
+  --console-canvas: var(--gateway-paper);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --accent: var(--secondary);
+  --accent-foreground: var(--secondary-foreground);
+  --input: #9d8977;
+  --sidebar: var(--card);
+  --sidebar-foreground: var(--muted-foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+  --skeleton-base: var(--muted);
+  --skeleton-highlight: color-mix(in srgb, var(--muted) 35%, var(--card));
+  --table-row: var(--card);
+  --table-header: color-mix(in srgb, var(--muted) 65%, var(--card));
+  --table-header-hover: var(--muted);
+  --table-disabled: color-mix(in srgb, var(--foreground) 3%, var(--background));
+  --table-disabled-hover: color-mix(
+    in srgb,
+    var(--foreground) 4.5%,
+    var(--background)
+  );
+  --table-disabled-border: color-mix(
+    in srgb,
+    var(--foreground) 16%,
+    var(--background)
+  );
+  --chart-1: var(--primary);
+  --chart-2: #946539;
+  --chart-3: #416e79;
+  --chart-4: #895566;
+  --chart-5: #4f7661;
+  --overview-accent-1: var(--chart-2);
+  --overview-accent-2: var(--chart-1);
+  --overview-accent-3: var(--chart-4);
+}
+
+.dark body:not([data-theme-preset]):has(.gateway-console) {
+  --input: #897366;
+  --skeleton-highlight: color-mix(in srgb, var(--muted) 85%, var(--foreground));
+  --table-disabled: color-mix(in srgb, var(--foreground) 7%, var(--background));
+  --table-disabled-hover: color-mix(
+    in srgb,
+    var(--foreground) 9.5%,
+    var(--background)
+  );
+  --table-disabled-border: color-mix(
+    in srgb,
+    var(--foreground) 24%,
+    var(--background)
+  );
+  --chart-2: #e2ad75;
+  --chart-3: #8abcc4;
+  --chart-4: #df9daf;
+  --chart-5: #92bea2;
+}
+
 .gateway-console {
   --app-header-height: 4.25rem;
   --gateway-panel-shadow: 0 3px 16px
     color-mix(in srgb, var(--foreground) 3%, transparent);
   background: linear-gradient(
     125deg,
-    color-mix(in srgb, var(--primary) 5%, var(--background)),
-    var(--background) 55%
+    color-mix(
+      in srgb,
+      var(--primary) 5%,
+      var(--console-canvas, var(--background))
+    ),
+    var(--console-canvas, var(--background)) 55%
   );
 }
 

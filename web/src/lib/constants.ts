@@ -5,6 +5,7 @@
 // System Configuration Defaults
 export const DEFAULT_SYSTEM_NAME = 'Ai-gateway'
 export const DEFAULT_LOGO = '/kaiming-energy-mark.svg'
+export const KAIMING_ENERGY_BRAND_LOGO = '/kaiming-energy/logo-seal.png'
 export const KAIMING_ENERGY_WEBSITE_URL = 'https://kaimingenergy.com/'
 
 export function resolveDocsLink(value: unknown): string {

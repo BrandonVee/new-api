@@ -1,0 +1,45 @@
+:root {
+  --gateway-paper: #faf7f2;
+  --gateway-primary: #bd402b;
+}
+
+:root.dark {
+  --gateway-paper: #261e19;
+  --gateway-primary: #ffab90;
+}
+
+/* Console colors live on body so dialogs, menus, and charts inherit them. */
+.gateway-home,
+body:not([data-theme-preset]):has(.gateway-console) {
+  --background: #fffdf9;
+  --foreground: #241e1a;
+  --card: #fff;
+  --card-foreground: var(--foreground);
+  --primary: var(--gateway-primary);
+  --primary-foreground: #fff;
+  --muted: #f4eee5;
+  --muted-foreground: #706459;
+  --secondary: #fbede8;
+  --secondary-foreground: #a83423;
+  --border: #e8dfd3;
+  --ring: var(--primary);
+  --gateway-header: #fffffff0;
+  --gateway-art-line: #d8cbbb;
+  --gateway-brand: #1f2a44;
+}
+
+.dark .gateway-home,
+.dark body:not([data-theme-preset]):has(.gateway-console) {
+  --background: #211b18;
+  --foreground: #f9eee4;
+  --card: #2c2420;
+  --primary-foreground: #2c1913;
+  --muted: #382c26;
+  --muted-foreground: #cbb9ab;
+  --secondary: #4c3028;
+  --secondary-foreground: #ffc1ad;
+  --border: #55443a;
+  --gateway-header: #211b18f0;
+  --gateway-art-line: #795342;
+  --gateway-brand: var(--foreground);
+}

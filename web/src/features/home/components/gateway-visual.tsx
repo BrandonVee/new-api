@@ -1,42 +1,41 @@
-import gatewayScene from '@/assets/gateway-scene.svg'
+import { Tick02Icon } from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { useTranslation } from 'react-i18next'
 
-import { IconCard } from './icon-card'
-
-const providers = [
-  { name: 'OpenAI', icon: 'OpenAI', position: 'gateway-node-openai' },
-  { name: 'Claude', icon: 'Claude.Color', position: 'gateway-node-claude' },
-  { name: 'Gemini', icon: 'Gemini.Color', position: 'gateway-node-gemini' },
-  {
-    name: 'DeepSeek',
-    icon: 'DeepSeek.Color',
-    position: 'gateway-node-deepseek',
-  },
-]
+import { Card } from '@/components/ui/card'
 
 export function GatewayVisual() {
+  const { t } = useTranslation()
+
   return (
-    <div className='gateway-visual' aria-hidden='true'>
-      <img
-        src={gatewayScene}
-        alt=''
-        width={720}
-        height={640}
-        fetchPriority='high'
-        className='gateway-scene'
-      />
-      {providers.map((provider) => (
-        <div
-          key={provider.name}
-          className={`gateway-provider-node ${provider.position}`}
-        >
-          <IconCard
-            iconName={provider.icon}
-            size={30}
-            className='gateway-provider-icon'
-          />
-          <span>{provider.name}</span>
+    <div className='km-hero-art' aria-hidden='true'>
+      <Card className='km-art-card'>
+        <div className='km-art-dots'>
+          <i />
+          <i />
+          <i />
         </div>
-      ))}
+        <div className='km-art-line' />
+        <div className='km-art-line km-art-line-short' />
+        <code>
+          <b>model</b>: <span>"deepseek-v4-flash"</span>,
+        </code>
+        <code>
+          <b>endpoint</b>: <span>"/v1/chat/completions"</span>
+        </code>
+        <code>
+          <b>stream</b>: <strong>true</strong>
+        </code>
+        <span className='km-art-badge'>
+          <HugeiconsIcon icon={Tick02Icon} size={14} />
+          {t('OpenAI SDK compatible')}
+        </span>
+      </Card>
+      <div className='km-art-seal' lang='zh-CN'>
+        开明
+        <br />
+        能源
+      </div>
     </div>
   )
 }

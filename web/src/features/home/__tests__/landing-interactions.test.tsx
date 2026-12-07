@@ -11,11 +11,10 @@ import i18n from 'i18next'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { PublicHeader } from '@/components/layout/components/public-header'
 import { DirectionProvider } from '@/context/direction-provider'
 import { ThemeProvider } from '@/context/theme-provider'
-import zh from '@/i18n/locales/zh.json'
 import { api } from '@/lib/api'
+import { useAuthStore } from '@/stores/auth-store'
 import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { Home } from '..'
@@ -42,69 +41,94 @@ afterEach(async () => {
 })
 
 describe('home model discovery', () => {
-  it('filters the catalog by category and restores all providers when All is selected', async () => {
-    const user = userEvent.setup()
-    await renderLandingSection(<ModelShowcase />)
-    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(4)
+  let client: QueryClient
 
-    await user.click(screen.getByRole('tab', { name: 'Multimodal' }))
-
-    expect(screen.getByRole('tab', { name: 'Multimodal' })).toHaveAttribute(
-      'aria-selected',
-      'true'
-    )
-    expect(
-      screen.queryByRole('heading', { name: 'DeepSeek' })
-    ).not.toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Qwen' })).toBeVisible()
-    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(3)
-
-    await user.click(screen.getByRole('tab', { name: 'All' }))
-    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(4)
+  beforeEach(() => {
+    client = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: 0 } },
+    })
+    useAuthStore.setState(useAuthStore.getInitialState(), true)
   })
 
-  it('supports keyboard category selection and preserves provider searches in catalog links', async () => {
-    const user = userEvent.setup()
-    await renderLandingSection(<ModelShowcase />)
-    const selected = screen.getByRole('tab', { name: 'All' })
-    selected.focus()
-
-    await user.keyboard('{End}{Enter}')
-
-    const multimodal = screen.getByRole('tab', { name: 'Multimodal' })
-    expect(multimodal).toHaveFocus()
-    expect(multimodal).toHaveAttribute('aria-selected', 'true')
-    const catalogLinks = within(screen.getByRole('tabpanel')).getAllByRole(
-      'button',
-      { name: 'View available models' }
-    )
-    expect(catalogLinks.map((link) => link.getAttribute('href'))).toEqual([
-      '/pricing?search=qwen',
-      '/pricing?search=claude',
-      '/pricing?search=gemini',
-    ])
+  afterEach(() => {
+    client.clear()
+    vi.restoreAllMocks()
+    useAuthStore.setState(useAuthStore.getInitialState(), true)
   })
 
-  it('updates translated categories after a language change without resetting the selection', async () => {
+  it('searches the models enabled on this site and restores them when the query is cleared', async () => {
     const user = userEvent.setup()
-    i18n.addResourceBundle('zh', 'translation', zh.translation)
-    await renderLandingSection(<ModelShowcase />)
-    await user.click(screen.getByRole('tab', { name: 'Multimodal' }))
+    client.setQueryData(['status'], {})
+    client.setQueryData(['pricing'], {
+      success: true,
+      data: ['chat-model', 'image-model'].map((name, index) => ({
+        id: index + 1,
+        model_name: name,
+        enable_groups: ['default'],
+        quota_type: 0,
+        model_ratio: 1,
+        completion_ratio: 1,
+      })),
+      vendors: [],
+    })
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: { success: true, data: { models: [] } },
+    })
+    await renderLandingSection(
+      <QueryClientProvider client={client}>
+        <ModelShowcase />
+      </QueryClientProvider>
+    )
 
-    await act(() => i18n.changeLanguage('zh'))
-
+    expect(screen.getByRole('heading', { name: 'chat-model' })).toBeVisible()
+    await user.type(
+      screen.getByRole('textbox', { name: 'Search models' }),
+      'image'
+    )
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('heading', { name: 'chat-model' })
+      ).not.toBeInTheDocument()
+    )
+    expect(screen.getByRole('heading', { name: 'image-model' })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Clear search' }))
     expect(
-      screen.getByRole('tab', { name: zh.translation.Multimodal })
-    ).toHaveAttribute('aria-selected', 'true')
-    expect(
-      screen.getByRole('heading', {
-        name: zh.translation['Leading models. One familiar API.'],
-      })
+      await screen.findByRole('heading', { name: 'chat-model' })
     ).toBeVisible()
-    expect(
-      screen.queryByRole('heading', { name: 'DeepSeek' })
-    ).not.toBeInTheDocument()
   })
+
+  it.each([
+    { enabled: false, requireAuth: false, message: 'Unavailable' },
+    {
+      enabled: true,
+      requireAuth: true,
+      message: 'Please sign in to view Model Square.',
+    },
+  ])(
+    'shows the catalog access state without requesting models when enabled=$enabled and requireAuth=$requireAuth',
+    async (access) => {
+      client.setQueryData(['status'], { HeaderNavModules: { pricing: access } })
+      const apiGet = vi.spyOn(api, 'get')
+      await renderLandingSection(
+        <QueryClientProvider client={client}>
+          <ModelShowcase />
+        </QueryClientProvider>
+      )
+
+      expect(
+        screen.getByRole('region', { name: 'Find the right AI model' })
+      ).toBeVisible()
+      await waitFor(() =>
+        expect(screen.getByText(access.message)).toBeVisible()
+      )
+      expect(
+        screen.queryByRole('textbox', { name: 'Search models' })
+      ).not.toBeInTheDocument()
+      expect(apiGet.mock.calls.map(([path]) => path)).not.toContain(
+        '/api/pricing'
+      )
+    }
+  )
 })
 
 describe('home integration guide', () => {
@@ -187,24 +211,38 @@ describe('home frequently asked questions', () => {
 })
 
 describe('home mobile navigation', () => {
-  it('keeps the closed menu out of keyboard navigation and exposes links after opening', async () => {
+  it('exposes the shared Model Square page link on desktop and in the opened mobile menu', async () => {
     const user = userEvent.setup()
-    const client = new QueryClient()
-    client.setQueryData(['status'], {})
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+    })
+    client.setQueryData(['status'], {
+      HeaderNavModules: { pricing: { enabled: true, requireAuth: false } },
+    })
     client.setQueryData(['notice'], { success: true, data: '' })
+    const get = vi.spyOn(api, 'get').mockResolvedValue({
+      data: { success: true, data: '' },
+    })
     const view = await renderLandingSection(
       <QueryClientProvider client={client}>
-        <PublicHeader
-          showThemeSwitch={false}
-          showLanguageSwitcher={false}
-          showAuthButtons={false}
-          showNotifications={false}
-        />
+        <DirectionProvider>
+          <ThemeProvider>
+            <Home />
+          </ThemeProvider>
+        </DirectionProvider>
       </QueryClientProvider>
     )
+    await screen.findByRole('heading', { level: 1 })
     const toggle = screen.getByRole('button', {
       name: 'Toggle navigation menu',
     })
+    const publicNavigation = toggle.closest('nav')
+    if (!publicNavigation) {
+      throw new Error('The menu toggle must be in the navigation')
+    }
+    expect(
+      within(publicNavigation).getByRole('link', { name: 'Model Square' })
+    ).toHaveAttribute('href', '/pricing')
     const menu = document.querySelector(
       `#${toggle.getAttribute('aria-controls')}`
     )
@@ -214,14 +252,16 @@ describe('home mobile navigation', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
     expect(menu).toHaveAttribute('inert')
     expect(
-      within(menu).queryByRole('link', { name: 'TOKEN Home' })
+      within(menu).queryByRole('link', { name: 'Model Square' })
     ).not.toBeInTheDocument()
 
     await user.click(toggle)
 
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
     expect(menu).not.toHaveAttribute('inert')
-    expect(within(menu).getByRole('link', { name: 'TOKEN Home' })).toBeVisible()
+    expect(
+      within(menu).getByRole('link', { name: 'Model Square' })
+    ).toHaveAttribute('href', '/pricing')
 
     await user.click(toggle)
 
@@ -230,6 +270,7 @@ describe('home mobile navigation', () => {
     expect(menu).toHaveAttribute('inert')
     view.unmount()
     client.clear()
+    get.mockRestore()
   })
 })
 
@@ -245,7 +286,7 @@ describe('home branding', () => {
   })
 
   it.each([
-    { configuredLogo: '', expectedLogo: '/kaiming-energy-mark.svg' },
+    { configuredLogo: '', expectedLogo: '/kaiming-energy/logo-seal.png' },
     {
       configuredLogo: 'https://cdn.example.com/site-brand.svg',
       expectedLogo: 'https://cdn.example.com/site-brand.svg',
@@ -267,7 +308,9 @@ describe('home branding', () => {
         .getState()
         .setConfig({ systemName: 'Example Site', logo: configuredLogo })
       useSystemConfigStore.getState().setLoading(false)
-      useSystemConfigStore.getState().setLoadedLogoUrl(expectedLogo)
+      useSystemConfigStore
+        .getState()
+        .setLoadedLogoUrl(configuredLogo || '/kaiming-energy-mark.svg')
       vi.spyOn(api, 'get').mockResolvedValue({
         data: { success: true, data: '' },
       })
@@ -280,26 +323,26 @@ describe('home branding', () => {
           </DirectionProvider>
         </QueryClientProvider>
       )
-      await screen.findByRole('button', { name: 'Visit Kaiming Energy' })
-      const header = within(screen.getByRole('banner'))
-      expect(header.getByRole('img', { name: 'logo' })).toHaveAttribute(
+      await screen.findByRole('heading', { level: 1 })
+      const brand = within(screen.getByRole('link', { name: 'Example Site' }))
+      expect(brand.getByRole('img', { name: 'logo' })).toHaveAttribute(
         'src',
         expectedLogo
       )
-      expect(header.getByText('Example Site')).toBeVisible()
+      expect(brand.getByText('Example Site')).toBeVisible()
       act(() =>
         useSystemConfigStore
           .getState()
           .setConfig({ logo: 'https://cdn.example.com/replacement.svg' })
       )
-      expect(header.getByRole('img', { name: 'logo' })).toHaveAttribute(
+      expect(brand.getByRole('img', { name: 'logo' })).toHaveAttribute(
         'src',
         'https://cdn.example.com/replacement.svg'
       )
       act(() => useSystemConfigStore.getState().setConfig({ logo: '' }))
-      expect(header.getByRole('img', { name: 'logo' })).toHaveAttribute(
+      expect(brand.getByRole('img', { name: 'logo' })).toHaveAttribute(
         'src',
-        '/kaiming-energy-mark.svg'
+        '/kaiming-energy/logo-seal.png'
       )
       view.unmount()
       client.clear()

@@ -1,141 +1,64 @@
-import { ArrowRight01Icon, BookOpen01Icon } from '@hugeicons/core-free-icons'
+import { ArrowRight01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
-import { useStatus } from '@/hooks/use-status'
-import { KAIMING_ENERGY_WEBSITE_URL, resolveDocsLink } from '@/lib/constants'
+import { toIntlLocale } from '@/i18n/languages'
+import { formatNumber } from '@/lib/format'
+
+import '@/styles/kaiming-hero.css'
 
 import { GatewayVisual } from '../gateway-visual'
+import { WeChatSection } from './wechat'
 
-interface HeroProps {
-  isAuthenticated?: boolean
-}
-
-export function Hero(props: HeroProps) {
-  const { t } = useTranslation()
-  const { status } = useStatus()
-  const docsUrl = resolveDocsLink(status?.docs_link)
+export function Hero() {
+  const { t, i18n } = useTranslation()
+  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
+  const facts = [
+    { value: `${formatNumber(40, locale)}+`, label: t('Supported providers') },
+    { value: `${formatNumber(3, locale)}+`, label: t('Compatible protocols') },
+    { value: formatNumber(1, locale), label: t('API Key') },
+    { value: 'SSE', label: t('Streaming responses') },
+  ]
 
   return (
-    <section className='gateway-hero' aria-labelledby='gateway-title'>
-      <div className='gateway-container grid items-center gap-8 lg:grid-cols-2'>
-        <div className='relative z-10 min-w-0 py-5 lg:py-10'>
-          <h1 id='gateway-title' className='gateway-hero-title'>
-            {t('One platform for AI models')}
-            <br />
-            {t('Access, manage, and build')}
-          </h1>
-          <p className='mt-6 text-lg font-medium sm:text-xl'>
-            {t('Simpler access. Smarter possibilities.')}
-          </p>
-          <p className='text-muted-foreground mt-4 max-w-xl text-sm leading-7 sm:text-base'>
-            {t(
-              'Connect leading models through one API. Manage access, route requests, and bring your next AI application to life.'
-            )}
-          </p>
-          <dl className='gateway-hero-facts mt-7 flex flex-wrap gap-x-8 gap-y-4'>
-            <div>
-              <dt>OpenAI</dt>
-              <dd>{t('API compatible')}</dd>
-            </div>
-            <div>
-              <dt>{t('Multi-model')}</dt>
-              <dd>{t('One integration')}</dd>
-            </div>
-            <div>
-              <dt>Stream</dt>
-              <dd>{t('Streaming responses')}</dd>
-            </div>
-          </dl>
-          <div className='mt-8 flex flex-wrap gap-3'>
-            <Button
-              size='lg'
-              className='gateway-action'
-              render={
-                <Link to={props.isAuthenticated ? '/dashboard' : '/sign-up'} />
-              }
-            >
-              {props.isAuthenticated ? t('Go to Dashboard') : t('Get Started')}
-              <HugeiconsIcon
-                icon={ArrowRight01Icon}
-                data-icon='inline-end'
-                aria-hidden='true'
-              />
-            </Button>
-            <Button
-              size='lg'
-              variant='outline'
-              className='gateway-action'
-              render={<Link to='/pricing' />}
-            >
-              {t('Explore models')}
-            </Button>
-            <Button
-              size='lg'
-              variant='ghost'
-              className='gateway-action'
-              render={
-                docsUrl.startsWith('http') ? (
-                  <a href={docsUrl} target='_blank' rel='noopener noreferrer' />
-                ) : (
-                  <Link to={docsUrl} />
-                )
-              }
-            >
-              <HugeiconsIcon
-                icon={BookOpen01Icon}
-                data-icon='inline-start'
-                aria-hidden='true'
-              />
-              {t('Docs')}
-            </Button>
-          </div>
-          <div className='mt-2'>
-            <Button
-              size='lg'
-              variant='outline'
-              className='gateway-action border-primary text-primary hover:text-primary'
-              render={
-                <a
-                  href={KAIMING_ENERGY_WEBSITE_URL}
-                  target='_blank'
-                  rel='noopener noreferrer'
-                />
-              }
-            >
-              {t('Visit Kaiming Energy')}
-            </Button>
-          </div>
-          <div className='gateway-apps mt-8'>
-            <p className='text-xs font-medium'>{t('Supported Applications')}</p>
-            <div className='mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm'>
-              <a
-                href='https://cherry-ai.com'
-                target='_blank'
-                rel='noopener noreferrer'
-              >
-                Cherry Studio
-              </a>
-              <a
-                href='https://ccswitch.io'
-                target='_blank'
-                rel='noopener noreferrer'
-              >
-                CC Switch
-              </a>
-              <span>{t('More Apps')}</span>
-            </div>
-            <p className='mt-2 max-w-md text-xs leading-5'>
+    <>
+      <section className='km-hero' aria-labelledby='gateway-title'>
+        <div className='gateway-container km-hero-inner'>
+          <div className='min-w-0'>
+            <span className='km-hero-eyebrow'>
+              {t('One key · Unified API · Pay as you go')}
+            </span>
+            <h1 id='gateway-title' className='km-hero-title'>
+              {t('One key,')} <em>{t('Access leading AI models')}</em>
+            </h1>
+            <p className='km-hero-description'>
               {t(
-                'Supports one-click configuration and works with Ai-gateway multi-protocol settings.'
+                'Explore models from leading providers, compare capabilities and pricing, and connect through one API.'
               )}
             </p>
+            <div className='km-hero-actions'>
+              <Button size='lg' render={<a href='#models' />}>
+                {t('Enter the model catalog')}
+                <HugeiconsIcon icon={ArrowRight01Icon} aria-hidden='true' />
+              </Button>
+              <Button size='lg' variant='outline' render={<a href='#vip' />}>
+                {t('View VIP benefits')}
+              </Button>
+            </div>
+            <dl className='km-hero-facts'>
+              {facts.map((fact) => (
+                <div key={fact.label}>
+                  <dt>{fact.label}</dt>
+                  <dd>{fact.value}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
+          <GatewayVisual />
         </div>
-        <GatewayVisual />
-      </div>
-    </section>
+      </section>
+      <WeChatSection />
+    </>
   )
 }

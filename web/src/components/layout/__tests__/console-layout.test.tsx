@@ -109,6 +109,35 @@ afterEach(() => {
 })
 
 describe('console layout', () => {
+  it.each([
+    {
+      systemName: 'Ai-gateway',
+      logo: '',
+      expectedName: 'Kaiming Energy',
+      expectedLogo: '/kaiming-energy/logo-seal.png',
+    },
+    {
+      systemName: 'Example Site',
+      logo: '/custom-brand.svg',
+      expectedName: 'Example Site',
+      expectedLogo: '/custom-brand.svg',
+    },
+  ])(
+    'shows $expectedName and its logo in the console brand link',
+    async ({ systemName, logo, expectedName, expectedLogo }) => {
+      client.setQueryData(['status'], { system_name: systemName })
+      useSystemConfigStore.getState().setConfig({ systemName, logo })
+      await renderConsole()
+
+      const brand = screen.getByRole('link', { name: 'Go to home' })
+      expect(within(brand).getByText(expectedName)).toBeVisible()
+      expect(within(brand).getByRole('img', { name: 'Logo' })).toHaveAttribute(
+        'src',
+        expectedLogo
+      )
+    }
+  )
+
   it('does not check upstream releases or expose an update action for an administrator', async () => {
     const fetchRelease = vi
       .fn()

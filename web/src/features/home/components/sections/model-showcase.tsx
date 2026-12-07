@@ -1,182 +1,181 @@
-import { ArrowRight01Icon } from '@hugeicons/core-free-icons'
-import { HugeiconsIcon } from '@hugeicons/react'
-import { Link } from '@tanstack/react-router'
+import { useQuery } from '@tanstack/react-query'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 
-import { Badge } from '@/components/ui/badge'
+import { EmptyState } from '@/components/empty-state'
+import { ErrorState } from '@/components/error-state'
+import { LoadingState } from '@/components/loading-state'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { getLobeIcon } from '@/lib/lobe-icon'
+import { EmptyState as NoMatchingModels } from '@/features/pricing/components/empty-state'
+import { ModelCardGrid } from '@/features/pricing/components/model-card-grid'
+import { PricingSidebar } from '@/features/pricing/components/pricing-sidebar'
+import { PricingTable } from '@/features/pricing/components/pricing-table'
+import { PricingToolbar } from '@/features/pricing/components/pricing-toolbar'
+import { SearchBar } from '@/features/pricing/components/search-bar'
+import { EXCLUDED_GROUPS } from '@/features/pricing/constants'
+import { useCatalogFilters } from '@/features/pricing/hooks/use-filters'
+import { usePricingData } from '@/features/pricing/hooks/use-pricing-data'
+import { getModuleAccessFromStatus } from '@/lib/nav-modules'
+import { statusQueryOptions } from '@/lib/status-query'
+import { useAuthStore } from '@/stores/auth-store'
+
+import '@/styles/home-model-market.css'
 
 export function ModelShowcase() {
   const { t } = useTranslation()
-  const categories = [
-    { id: 'all', label: t('All') },
-    { id: 'text', label: t('Text') },
-    { id: 'reasoning', label: t('Reasoning') },
-    { id: 'code', label: t('Code') },
-    { id: 'multimodal', label: t('Multimodal') },
-  ]
-  const models = [
-    {
-      name: 'DeepSeek',
-      icon: 'DeepSeek.Color',
-      search: 'deepseek',
-      categories: ['text', 'reasoning', 'code'],
-      description: t(
-        'Explore models for everyday conversations, complex reasoning, and coding workflows.'
-      ),
-    },
-    {
-      name: 'Qwen',
-      icon: 'Qwen.Color',
-      search: 'qwen',
-      categories: ['text', 'code', 'multimodal'],
-      description: t(
-        'Bring language, code, and visual understanding into your applications.'
-      ),
-    },
-    {
-      name: 'Claude',
-      icon: 'Claude.Color',
-      search: 'claude',
-      categories: ['text', 'reasoning', 'code', 'multimodal'],
-      description: t(
-        'Build with models for thoughtful conversations, document analysis, and development.'
-      ),
-    },
-    {
-      name: 'Gemini',
-      icon: 'Gemini.Color',
-      search: 'gemini',
-      categories: ['text', 'reasoning', 'multimodal'],
-      description: t(
-        'Connect multimodal understanding with your ideas, documents, and creative workflows.'
-      ),
-    },
-  ]
+  const status = useQuery(statusQueryOptions)
+  const loggedIn = useAuthStore((state) => Boolean(state.auth.user))
+  const access = getModuleAccessFromStatus(status.data ?? null, 'pricing')
+
+  let content = <LoadingState />
+  if (
+    status.isError ||
+    (status.isSuccess && (!status.data || !access.enabled))
+  ) {
+    content = <EmptyState bordered title={t('Unavailable')} />
+  } else if (status.isSuccess && access.requireAuth && !loggedIn) {
+    content = (
+      <div className='flex justify-center'>
+        <Button
+          render={<Link to='/sign-in' search={{ redirect: '/pricing' }} />}
+        >
+          {t('Please sign in to view {{module}}.', {
+            module: t('Model Square'),
+          })}
+        </Button>
+      </div>
+    )
+  } else if (status.isSuccess) {
+    content = <ModelCatalog />
+  }
 
   return (
     <section
       id='models'
-      className='gateway-section gateway-models'
+      className='gateway-market'
       aria-labelledby='gateway-models-title'
     >
       <div className='gateway-container'>
-        <div className='gateway-section-heading'>
-          <h2 id='gateway-models-title'>
-            {t('Leading models. One familiar API.')}
-          </h2>
+        <header className='gateway-section-heading gateway-market-heading'>
+          <span>{t('Model square · API catalog')}</span>
+          <h2 id='gateway-models-title'>{t('Find the right AI model')}</h2>
           <p>
             {t(
-              'Find the right model for your next idea, from text and code to multimodal experiences.'
+              'Filter by provider, endpoint, and tags, then compare prices and explore model details.'
             )}
           </p>
-        </div>
-        <Tabs defaultValue='all' className='gap-7'>
-          <div className='flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between'>
-            <div className='min-w-0 overflow-x-auto pb-1'>
-              <TabsList
-                className='gateway-model-tabs h-auto'
-                aria-label={t('Model categories')}
-              >
-                {categories.map((category) => (
-                  <TabsTrigger key={category.id} value={category.id}>
-                    {category.label}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </div>
-            <Button
-              variant='link'
-              className='self-start px-0 sm:self-auto'
-              render={<Link to='/pricing' />}
-            >
-              {t('Explore models')}
-              <HugeiconsIcon
-                icon={ArrowRight01Icon}
-                data-icon='inline-end'
-                aria-hidden='true'
-              />
-            </Button>
-          </div>
-          {categories.map((category) => (
-            <TabsContent key={category.id} value={category.id}>
-              <div className='grid gap-5 sm:grid-cols-2 xl:grid-cols-4'>
-                {models
-                  .filter(
-                    (model) =>
-                      category.id === 'all' ||
-                      model.categories.includes(category.id)
-                  )
-                  .map((model) => (
-                    <Card
-                      key={model.name}
-                      className='gateway-model-card h-full gap-5 rounded-2xl py-6'
-                    >
-                      <CardHeader className='gap-4 px-6'>
-                        <div className='flex items-center gap-3'>
-                          <div
-                            className='gateway-model-icon flex size-12 shrink-0 items-center justify-center rounded-xl'
-                            aria-hidden='true'
-                          >
-                            {getLobeIcon(model.icon, 32)}
-                          </div>
-                          <h3 className='text-lg font-semibold'>
-                            {model.name}
-                          </h3>
-                        </div>
-                        <p className='text-muted-foreground min-h-18 text-sm leading-6'>
-                          {model.description}
-                        </p>
-                      </CardHeader>
-                      <CardContent className='flex flex-1 flex-wrap items-start gap-2 px-6'>
-                        {categories
-                          .filter((tag) => model.categories.includes(tag.id))
-                          .slice(0, 3)
-                          .map((tag) => (
-                            <Badge key={tag.id} variant='secondary'>
-                              {tag.label}
-                            </Badge>
-                          ))}
-                      </CardContent>
-                      <CardFooter className='flex-col items-stretch gap-4 px-6 py-4'>
-                        <p className='text-muted-foreground text-xs'>
-                          {t(
-                            'See available models and current pricing in the catalog.'
-                          )}
-                        </p>
-                        <Button
-                          variant='outline'
-                          className='h-auto min-h-10 w-full whitespace-normal'
-                          render={
-                            <Link
-                              to='/pricing'
-                              search={{ search: model.search }}
-                            />
-                          }
-                        >
-                          {t('View available models')}
-                          <HugeiconsIcon
-                            icon={ArrowRight01Icon}
-                            data-icon='inline-end'
-                            aria-hidden='true'
-                          />
-                        </Button>
-                      </CardFooter>
-                    </Card>
-                  ))}
-              </div>
-            </TabsContent>
-          ))}
-        </Tabs>
-        <p className='text-muted-foreground mt-6 text-center text-xs leading-5'>
-          {t(
-            'Model availability depends on the channels configured for this site.'
-          )}
-        </p>
+        </header>
+        {content}
       </div>
     </section>
+  )
+}
+
+function ModelCatalog() {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const catalog = usePricingData()
+  const filters = useCatalogFilters(catalog.models)
+  const clearAll = () => {
+    filters.clearFilters()
+    filters.clearSearch()
+  }
+
+  if (catalog.isLoading) return <LoadingState />
+  if (catalog.error) {
+    return (
+      <ErrorState
+        title={t('Failed to load models')}
+        onRetry={() => void catalog.refetch()}
+      />
+    )
+  }
+
+  const sidebar = {
+    quotaTypeFilter: filters.quotaTypeFilter,
+    endpointTypeFilter: filters.endpointTypeFilter,
+    vendorFilter: filters.vendorFilter,
+    groupFilter: filters.groupFilter,
+    tagFilter: filters.tagFilter,
+    onQuotaTypeChange: filters.setQuotaTypeFilter,
+    onEndpointTypeChange: filters.setEndpointTypeFilter,
+    onVendorChange: filters.setVendorFilter,
+    onGroupChange: filters.setGroupFilter,
+    onTagChange: filters.setTagFilter,
+    vendors: catalog.vendors,
+    groups: Object.keys(catalog.usableGroup).filter(
+      (group) => !EXCLUDED_GROUPS.includes(group)
+    ),
+    groupRatios: catalog.groupRatio,
+    tags: filters.availableTags,
+    models: catalog.models,
+    hasActiveFilters: filters.hasActiveFilters || Boolean(filters.searchInput),
+    onClearFilters: clearAll,
+  }
+  const results = {
+    models: filters.filteredModels,
+    priceRate: catalog.priceRate,
+    usdExchangeRate: catalog.usdExchangeRate,
+    tokenUnit: filters.tokenUnit,
+    showRechargePrice: filters.showRechargePrice,
+    selectedGroup: filters.groupFilter,
+    onModelClick: (modelName: string) => {
+      void navigate({ to: '/pricing/$modelId', params: { modelId: modelName } })
+    },
+  }
+
+  let content = <EmptyState bordered title={t('No models available')} />
+  if (catalog.models.length && !filters.filteredModels.length) {
+    content = (
+      <NoMatchingModels
+        searchQuery={filters.searchInput}
+        hasActiveFilters={filters.hasActiveFilters}
+        onClearFilters={clearAll}
+      />
+    )
+  } else if (filters.filteredModels.length) {
+    content =
+      filters.viewMode === 'card' ? (
+        <ModelCardGrid {...results} />
+      ) : (
+        <PricingTable {...results} />
+      )
+  }
+
+  return (
+    <div className='gateway-market-layout'>
+      <PricingSidebar
+        {...sidebar}
+        className='gateway-market-sidebar hidden lg:block'
+      />
+      <div className='gateway-market-main min-w-0'>
+        <PricingToolbar
+          showPriceControls={false}
+          searchControl={
+            <SearchBar
+              value={filters.searchInput}
+              onChange={filters.setSearchInput}
+              onClear={filters.clearSearch}
+              placeholder={t(
+                'Search model name, provider, endpoint, or tag...'
+              )}
+            />
+          }
+          {...sidebar}
+          filteredCount={filters.filteredModels.length}
+          totalCount={catalog.models.length}
+          sortBy={filters.sortBy}
+          onSortChange={filters.setSortBy}
+          tokenUnit={filters.tokenUnit}
+          onTokenUnitChange={filters.setTokenUnit}
+          showRechargePrice={filters.showRechargePrice}
+          onRechargePriceChange={filters.setShowRechargePrice}
+          viewMode={filters.viewMode}
+          onViewModeChange={filters.setViewMode}
+          activeFilterCount={filters.activeFilterCount}
+        />
+        {content}
+      </div>
+    </div>
   )
 }

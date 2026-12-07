@@ -8,7 +8,12 @@ import {
 } from '@/components/ui/sidebar'
 import { useStatus } from '@/hooks/use-status'
 import { useSystemConfig } from '@/hooks/use-system-config'
-import { DEFAULT_LOGO, resolveSystemName } from '@/lib/constants'
+import {
+  DEFAULT_LOGO,
+  DEFAULT_SYSTEM_NAME,
+  KAIMING_ENERGY_BRAND_LOGO,
+  resolveSystemName,
+} from '@/lib/constants'
 import { cn } from '@/lib/utils'
 
 type SystemBrandProps = {
@@ -32,9 +37,13 @@ export function SystemBrand(props: SystemBrandProps) {
   const { t } = useTranslation()
   const { status } = useStatus()
   const { logo } = useSystemConfig()
+  const brandLogo = logo === DEFAULT_LOGO ? KAIMING_ENERGY_BRAND_LOGO : logo
+  const isBrandLogo = brandLogo === KAIMING_ENERGY_BRAND_LOGO
 
   const variant = props.variant ?? 'sidebar'
-  const name = resolveSystemName(status?.system_name || props.defaultName)
+  const systemName = resolveSystemName(status?.system_name || props.defaultName)
+  const name =
+    systemName === DEFAULT_SYSTEM_NAME ? t('Kaiming Energy') : systemName
   const version =
     status?.version || props.defaultVersion || t('Unknown version')
 
@@ -51,19 +60,21 @@ export function SystemBrand(props: SystemBrandProps) {
         <div
           className={cn(
             'flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-md',
-            logo === DEFAULT_LOGO && 'rounded-none'
+            isBrandLogo && 'rounded-none'
           )}
         >
           <img
-            src={logo}
+            src={brandLogo}
             alt={t('Logo')}
             className={cn(
               'size-full rounded-md object-cover',
-              logo === DEFAULT_LOGO && 'rounded-none object-contain'
+              isBrandLogo && 'rounded-none object-contain'
             )}
           />
         </div>
-        <span className='max-w-[12rem] truncate'>{name}</span>
+        <span className='max-w-[12rem] truncate text-[color:var(--gateway-brand,var(--foreground))]'>
+          {name}
+        </span>
       </Link>
     )
   }
@@ -79,15 +90,15 @@ export function SystemBrand(props: SystemBrandProps) {
           <div
             className={cn(
               'flex aspect-square size-8 items-center justify-center overflow-hidden rounded-lg',
-              logo === DEFAULT_LOGO && 'rounded-none'
+              isBrandLogo && 'rounded-none'
             )}
           >
             <img
-              src={logo}
+              src={brandLogo}
               alt={t('Logo')}
               className={cn(
                 'size-full rounded-lg object-cover',
-                logo === DEFAULT_LOGO && 'rounded-none object-contain'
+                isBrandLogo && 'rounded-none object-contain'
               )}
             />
           </div>
