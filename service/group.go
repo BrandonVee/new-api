@@ -12,6 +12,13 @@ import (
 )
 
 func GetUserUsableGroups(userGroup string) map[string]string {
+	if ratio_setting.MembershipLevelsEnabled() {
+		level, _, ok := ratio_setting.ResolveMembershipLevel(userGroup)
+		if !ok {
+			return map[string]string{}
+		}
+		return map[string]string{level: setting.GetUsableGroupDescription(level)}
+	}
 	groupsCopy := setting.GetUserUsableGroupsCopy()
 	if userGroup != "" {
 		specialSettings, b := ratio_setting.GetGroupRatioSetting().GroupSpecialUsableGroup.Get(userGroup)
@@ -56,6 +63,9 @@ func IsUserSelectableGroup(userGroup, groupName string) bool {
 // GetUserAutoGroup 根据用户分组获取自动分组设置
 func GetUserAutoGroup(userGroup string) []string {
 	autoGroups := make([]string, 0)
+	if ratio_setting.MembershipLevelsEnabled() {
+		return autoGroups
+	}
 	seen := make(map[string]struct{})
 	for _, group := range setting.GetAutoGroups() {
 		if !IsUserSelectableGroup(userGroup, group) {
@@ -126,6 +136,9 @@ func GetGroupsEnabledModels(groups []string) []string {
 // userGroup 用户分组
 // group 需要获取倍率的分组
 func GetUserGroupRatio(userGroup, group string) float64 {
+	if ratio_setting.MembershipLevelsEnabled() {
+		return ratio_setting.GetGroupRatio(group)
+	}
 	ratio, ok := ratio_setting.GetGroupGroupRatio(userGroup, group)
 	if ok {
 		return ratio

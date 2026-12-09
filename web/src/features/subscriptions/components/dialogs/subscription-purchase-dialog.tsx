@@ -15,6 +15,7 @@ import {
   type OfficialCheckout,
 } from '@/features/payments/api'
 import { PaymentQRDialog } from '@/features/payments/payment-qr-dialog'
+import { useStatus } from '@/hooks/use-status'
 import { useSystemConfig } from '@/hooks/use-system-config'
 import { formatQuota } from '@/lib/format'
 import { handleServerError } from '@/lib/handle-server-error'
@@ -52,6 +53,8 @@ interface Props {
 
 export function SubscriptionPurchaseDialog(props: Props) {
   const { t } = useTranslation()
+  const { status } = useStatus()
+  const membershipEnabled = status?.membership_levels_enabled === true
   const { currency } = useSystemConfig()
   const [paying, setPaying] = useState(false)
   const [officialCheckout, setOfficialCheckout] =
@@ -279,7 +282,9 @@ export function SubscriptionPurchaseDialog(props: Props) {
             {plan.upgrade_group && (
               <div className='flex items-center justify-between'>
                 <span className='text-muted-foreground text-sm'>
-                  {t('Upgrade Group')}
+                  {membershipEnabled
+                    ? t('Membership level')
+                    : t('Upgrade Group')}
                 </span>
                 <GroupBadge group={plan.upgrade_group} />
               </div>

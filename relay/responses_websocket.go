@@ -579,11 +579,12 @@ func (s *responsesWSSession) restoreConnectionContext(c *gin.Context, model stri
 		!reflect.DeepEqual(route.Auth, s.lockedRoute.Auth) {
 		return types.NewErrorWithStatusCode(errors.New("upstream route changed; reconnect required"), types.ErrorCodeAccessDenied, http.StatusForbidden, types.ErrOptionWithSkipRetry())
 	}
-	if pin, found, _ := service.GetChannelConstraints(c).ResolvedPin(); found {
-		if pin.ChannelId != s.lockedChannelID {
-			return types.NewErrorWithStatusCode(errors.New("channel pin changed; reconnect required"), types.ErrorCodeAccessDenied, http.StatusForbidden, types.ErrOptionWithSkipRetry())
-		}
-	} else {
+	pin, pinned, _ := service.GetChannelConstraints(c).ResolvedPin()
+	if pinned && pin.ChannelId != s.lockedChannelID {
+		return types.NewErrorWithStatusCode(errors.New("channel pin changed; reconnect required"), types.ErrorCodeAccessDenied, http.StatusForbidden, types.ErrOptionWithSkipRetry())
+	}
+	_, membership := common.GetContextKeyType[float64](c, appconstant.ContextKeyMembershipRatio)
+	if !pinned || membership {
 		group := common.GetContextKeyString(c, appconstant.ContextKeyUsingGroup)
 		if group == "auto" {
 			if !slices.Contains(service.GetRequestAutoGroups(c, common.GetContextKeyString(c, appconstant.ContextKeyUserGroup)), s.lockedGroup) {

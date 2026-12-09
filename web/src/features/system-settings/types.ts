@@ -253,6 +253,7 @@ export type ModelSettings = {
 }
 
 export type BillingSettings = {
+  MembershipSpendThresholds: string
   QuotaForNewUser: number
   QuotaForInviter: number
   QuotaForInvitee: number

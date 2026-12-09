@@ -11,6 +11,7 @@ import {
   useDataTable,
 } from '@/components/data-table'
 import { useMediaQuery } from '@/hooks'
+import { useStatus } from '@/hooks/use-status'
 import { useTableUrlState } from '@/hooks/use-table-url-state'
 import {
   createServerError,
@@ -46,6 +47,8 @@ function isDisabledUserRow(user: User) {
 
 export function UsersTable() {
   const { t } = useTranslation()
+  const { status } = useStatus()
+  const membershipEnabled = status?.membership_levels_enabled === true
   const columns = useUsersColumns()
   const { refreshTrigger } = useUsers()
   const isMobile = useMediaQuery('(max-width: 640px)')
@@ -226,7 +229,7 @@ export function UsersTable() {
           },
           {
             columnId: 'group',
-            title: t('User Group'),
+            title: membershipEnabled ? t('Membership level') : t('User Group'),
             options: (groupsData?.data ?? []).map((group) => ({
               label: group,
               value: group,

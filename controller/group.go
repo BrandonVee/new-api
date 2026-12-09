@@ -2,7 +2,9 @@ package controller
 
 import (
 	"net/http"
+	"slices"
 
+	"github.com/BrandonVee/ai-gateway/common"
 	"github.com/BrandonVee/ai-gateway/model"
 	"github.com/BrandonVee/ai-gateway/service"
 	"github.com/BrandonVee/ai-gateway/setting"
@@ -13,14 +15,27 @@ import (
 
 func GetGroups(c *gin.Context) {
 	groupNames := make([]string, 0)
+	membershipEnabled := ratio_setting.MembershipLevelsEnabled()
+	levelNames := make(map[string]string)
 	for groupName := range ratio_setting.GetGroupRatioCopy() {
+		if membershipEnabled {
+			if _, _, ok := ratio_setting.ResolveMembershipLevel(groupName); !ok {
+				continue
+			}
+			levelNames[groupName] = setting.GetMembershipLevelName(groupName)
+		}
 		groupNames = append(groupNames, groupName)
 	}
-	c.JSON(http.StatusOK, gin.H{
+	slices.Sort(groupNames)
+	response := gin.H{
 		"success": true,
 		"message": "",
 		"data":    groupNames,
-	})
+	}
+	if membershipEnabled {
+		response["membership_level_names"] = levelNames
+	}
+	c.JSON(http.StatusOK, response)
 }
 
 func GetUserGroups(c *gin.Context) {
@@ -28,6 +43,21 @@ func GetUserGroups(c *gin.Context) {
 	userGroup := ""
 	userId := c.GetInt("id")
 	userGroup, _ = model.GetUserGroup(userId, false)
+	if ratio_setting.MembershipLevelsEnabled() {
+		level, ratio, configured, err := model.GetEffectiveMembershipLevel(userId, userGroup)
+		if err != nil {
+			common.ApiError(c, err)
+			return
+		}
+		if configured {
+			usableGroups[level] = map[string]any{
+				"ratio": ratio,
+				"desc":  setting.GetMembershipLevelName(level),
+			}
+		}
+		common.ApiSuccess(c, usableGroups)
+		return
+	}
 	userUsableGroups := service.GetUserUsableGroups(userGroup)
 	for groupName, _ := range ratio_setting.GetGroupRatioCopy() {
 		// UserUsableGroups contains the groups that the user can use

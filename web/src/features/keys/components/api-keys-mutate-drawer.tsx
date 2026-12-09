@@ -93,6 +93,7 @@ export function ApiKeysMutateDrawer({
   const currentRowId = currentRow?.id
   const { triggerRefresh } = useApiKeys()
   const { status, loading: statusLoading } = useStatus()
+  const membershipEnabled = status?.membership_levels_enabled === true
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const [initializedTarget, setInitializedTarget] = useState<string | null>(
@@ -116,7 +117,7 @@ export function ApiKeysMutateDrawer({
   } = useQuery({
     queryKey: ['user-groups'],
     queryFn: async () => requireServerSuccess(await getUserGroups()),
-    enabled: open,
+    enabled: open && !membershipEnabled,
     staleTime: 0,
   })
 
@@ -139,7 +140,7 @@ export function ApiKeysMutateDrawer({
   } = useQuery({
     queryKey: ['token-auto-groups'],
     queryFn: async () => requireServerSuccess(await getTokenAutoGroups()),
-    enabled: open,
+    enabled: open && !membershipEnabled,
     staleTime: 0,
   })
 
@@ -194,10 +195,11 @@ export function ApiKeysMutateDrawer({
       return
     }
     if (
-      !groupsFetched ||
-      groupsFetching ||
-      !autoGroupsFetched ||
-      autoGroupsFetching
+      !membershipEnabled &&
+      (!groupsFetched ||
+        groupsFetching ||
+        !autoGroupsFetched ||
+        autoGroupsFetching)
     ) {
       return
     }
@@ -210,7 +212,14 @@ export function ApiKeysMutateDrawer({
       if (apiKeyData?.success && apiKeyData.data) {
         form.reset(
           transformApiKeyToFormDefaults(
-            apiKeyData.data,
+            membershipEnabled
+              ? {
+                  ...apiKeyData.data,
+                  group: '',
+                  auto_groups: [],
+                  cross_group_retry: false,
+                }
+              : apiKeyData.data,
             availableAutoGroupNames,
             maxAutoGroups
           )
@@ -219,7 +228,9 @@ export function ApiKeysMutateDrawer({
       }
     } else {
       form.reset(
-        getApiKeyFormDefaultValues(defaultUseAutoGroup && backendHasAuto)
+        getApiKeyFormDefaultValues(
+          !membershipEnabled && defaultUseAutoGroup && backendHasAuto
+        )
       )
       setInitializedTarget(target)
     }
@@ -229,6 +240,7 @@ export function ApiKeysMutateDrawer({
     currentRow,
     form,
     defaultUseAutoGroup,
+    membershipEnabled,
     statusLoading,
     backendHasAuto,
     groupsFetched,
@@ -246,11 +258,12 @@ export function ApiKeysMutateDrawer({
   const formTarget =
     isUpdate && currentRow ? `update:${currentRow.id}` : 'create'
   const isFormInitialized = initializedTarget === formTarget
-  const selectedGroup = form.watch('group')
+  const formGroup = form.watch('group')
+  const selectedGroup = membershipEnabled ? undefined : formGroup
 
   // Correct group after groups load: if the form value is not in available groups, fall back
   useEffect(() => {
-    if (groups.length === 0) return
+    if (membershipEnabled || groups.length === 0) return
     const currentGroup = selectedGroup
     if (currentGroup && !groups.some((g) => g.value === currentGroup)) {
       const fallback =
@@ -264,7 +277,7 @@ export function ApiKeysMutateDrawer({
         form.setValue('cross_group_retry', false)
       }
     }
-  }, [groups, form, selectedGroup])
+  }, [groups, form, membershipEnabled, selectedGroup])
 
   const onSubmit = async (data: ApiKeyFormValues) => {
     setIsSubmitting(true)
@@ -401,35 +414,37 @@ export function ApiKeysMutateDrawer({
                 )}
               />
 
-              <FormField
-                control={form.control}
-                name='group'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('Group')}</FormLabel>
-                    <FormControl>
-                      <ApiKeyGroupCombobox
-                        options={groups}
-                        value={field.value}
-                        onValueChange={(group) => {
-                          field.onChange(group)
-                          if (group === 'auto') {
-                            form.setValue('cross_group_retry', true, {
+              {!membershipEnabled && (
+                <FormField
+                  control={form.control}
+                  name='group'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('Group')}</FormLabel>
+                      <FormControl>
+                        <ApiKeyGroupCombobox
+                          options={groups}
+                          value={field.value}
+                          onValueChange={(group) => {
+                            field.onChange(group)
+                            if (group === 'auto') {
+                              form.setValue('cross_group_retry', true, {
+                                shouldDirty: true,
+                              })
+                              return
+                            }
+                            form.setValue('cross_group_retry', false, {
                               shouldDirty: true,
                             })
-                            return
-                          }
-                          form.setValue('cross_group_retry', false, {
-                            shouldDirty: true,
-                          })
-                        }}
-                        placeholder={t('Select a group')}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                          }}
+                          placeholder={t('Select a group')}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              )}
 
               {selectedGroup === 'auto' && (
                 <FormField

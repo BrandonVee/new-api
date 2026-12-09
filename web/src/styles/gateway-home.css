@@ -59,7 +59,7 @@
   font-size: 13px;
 }
 
-.gateway-home-header nav a[aria-current='page'] {
+.gateway-home-header nav a[title][aria-current='page'] {
   color: var(--primary);
   background: var(--secondary);
 }
@@ -67,6 +67,51 @@
 .gateway-home-header nav a[href='/sign-in'] {
   font-weight: 600;
   box-shadow: 0 4px 12px color-mix(in srgb, var(--primary) 18%, transparent);
+}
+
+.gateway-console-entry {
+  --console-entry-ease: cubic-bezier(0.33, 1, 0.68, 1);
+  transition:
+    background-color 150ms ease,
+    scale 150ms var(--console-entry-ease);
+}
+
+.gateway-console-entry-arrow {
+  transition: translate 150ms var(--console-entry-ease);
+}
+
+.gateway-console-entry:active {
+  scale: 0.97;
+  translate: none;
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .gateway-console-entry:hover .gateway-console-entry-arrow {
+    translate: 3px;
+  }
+
+  .gateway-console-entry:dir(rtl):hover .gateway-console-entry-arrow {
+    translate: -3px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:active-view-transition-type(enter-console)::view-transition-old(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+
+  :root:active-view-transition-type(enter-console)::view-transition-new(root) {
+    animation: console-entry-reveal 220ms cubic-bezier(0.33, 1, 0.68, 1) both;
+    mix-blend-mode: normal;
+  }
+}
+
+@keyframes console-entry-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
 }
 
 .gateway-section {
@@ -125,6 +170,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .gateway-console-entry:active {
+    scale: 1;
+  }
+
   .gateway-home *,
   .gateway-home *::before,
   .gateway-home *::after {

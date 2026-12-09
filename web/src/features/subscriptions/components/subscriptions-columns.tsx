@@ -6,6 +6,7 @@ import { BadgeCell } from '@/components/data-table'
 import { GroupBadge } from '@/components/group-badge'
 import { StatusBadge } from '@/components/status-badge'
 import { TableId } from '@/components/table-id'
+import { useStatus } from '@/hooks/use-status'
 import { formatQuota } from '@/lib/format'
 
 import { formatDuration, formatResetPeriod } from '../lib'
@@ -14,6 +15,8 @@ import { DataTableRowActions } from './data-table-row-actions'
 
 export function useSubscriptionsColumns(): ColumnDef<PlanRecord>[] {
   const { t } = useTranslation()
+  const { status } = useStatus()
+  const membershipEnabled = status?.membership_levels_enabled === true
 
   return useMemo(
     (): ColumnDef<PlanRecord>[] => [
@@ -158,7 +161,7 @@ export function useSubscriptionsColumns(): ColumnDef<PlanRecord>[] {
       },
       {
         id: 'upgrade_group',
-        header: t('Upgrade Group'),
+        header: membershipEnabled ? t('Membership level') : t('Upgrade Group'),
         meta: { mobileHidden: true },
         cell: ({ row }) => {
           const group = row.original.plan.upgrade_group
@@ -182,6 +185,6 @@ export function useSubscriptionsColumns(): ColumnDef<PlanRecord>[] {
         meta: { pinned: 'right' as const },
       },
     ],
-    [t]
+    [membershipEnabled, t]
   )
 }

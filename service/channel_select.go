@@ -301,6 +301,15 @@ func SelectChannelForRequest(c *gin.Context, modelName string, retry *RetryParam
 		if channel.Status != common.ChannelStatusEnabled {
 			return nil, "", pinnedChannelUnavailable(pin, http.StatusForbidden, i18n.MsgDistributorChannelDisabled)
 		}
+		level := common.GetContextKeyString(c, constant.ContextKeyUsingGroup)
+		if _, membership := common.GetContextKeyType[float64](c, constant.ContextKeyMembershipRatio); membership &&
+			modelName != "" && !model.IsChannelEnabledForGroupModel(level, modelName, channel.Id) {
+			return nil, "", &ChannelSelectError{
+				StatusCode: http.StatusForbidden, Code: types.ErrorCodeModelNotFound,
+				MessageID: i18n.MsgDistributorNoAvailableChannel,
+				Params:    map[string]any{"Group": level, "Model": modelName},
+			}
+		}
 		if ok, kind := model.ChannelSatisfiesFilters(channel, modelName, constraints.Filters); !ok {
 			return nil, "", &ChannelSelectError{
 				StatusCode: http.StatusBadRequest, Code: types.ErrorCode(kind), MessageID: i18n.MsgDistributorNoAvailableChannel,

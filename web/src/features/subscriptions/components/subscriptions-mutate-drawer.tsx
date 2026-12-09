@@ -45,6 +45,7 @@ import {
 } from '@/components/ui/sheet'
 import { Switch } from '@/components/ui/switch'
 import { getPaymentErrorTranslation } from '@/features/wallet/lib/payment'
+import { useStatus } from '@/hooks/use-status'
 import { getCurrencyDisplay, getCurrencyLabel } from '@/lib/currency'
 import { handleServerError } from '@/lib/handle-server-error'
 
@@ -78,6 +79,11 @@ export function SubscriptionsMutateDrawer({
   currentRow,
 }: Props) {
   const { t } = useTranslation()
+  const { status } = useStatus()
+  const membershipEnabled = status?.membership_levels_enabled === true
+  const previousLevelLabel = membershipEnabled
+    ? t('Restore previous membership level')
+    : t('Downgrade to pre-purchase group')
   const isEdit = !!currentRow?.plan?.id
   const { triggerRefresh } = useSubscriptions()
   const { meta: currencyMeta } = getCurrencyDisplay()
@@ -388,7 +394,11 @@ export function SubscriptionsMutateDrawer({
                   name='upgrade_group'
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{t('Upgrade Group')}</FormLabel>
+                      <FormLabel>
+                        {membershipEnabled
+                          ? t('Membership level')
+                          : t('Upgrade Group')}
+                      </FormLabel>
                       <FormControl>
                         <Combobox
                           options={[
@@ -416,13 +426,17 @@ export function SubscriptionsMutateDrawer({
                   name='downgrade_group'
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{t('Downgrade Group')}</FormLabel>
+                      <FormLabel>
+                        {membershipEnabled
+                          ? t('Membership level after expiry')
+                          : t('Downgrade Group')}
+                      </FormLabel>
                       <FormControl>
                         <Combobox
                           options={[
                             {
                               value: '__none__',
-                              label: t('Downgrade to pre-purchase group'),
+                              label: previousLevelLabel,
                             },
                             ...groupOptions.map((g) => ({
                               value: g,
@@ -434,14 +448,16 @@ export function SubscriptionsMutateDrawer({
                           }
                           value={field.value || ''}
                           className='w-full'
-                          placeholder={t('Downgrade to pre-purchase group')}
+                          placeholder={previousLevelLabel}
                         />
                       </FormControl>
-                      <FormDescription>
-                        {t(
-                          'Downgrade to this group after the subscription expires'
-                        )}
-                      </FormDescription>
+                      {!membershipEnabled && (
+                        <FormDescription>
+                          {t(
+                            'Downgrade to this group after the subscription expires'
+                          )}
+                        </FormDescription>
+                      )}
                       <FormMessage />
                     </FormItem>
                   )}

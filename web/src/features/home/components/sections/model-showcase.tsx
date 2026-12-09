@@ -75,7 +75,11 @@ function ModelCatalog() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const catalog = usePricingData()
-  const filters = useCatalogFilters(catalog.models)
+  const filters = useCatalogFilters(
+    catalog.models,
+    undefined,
+    catalog.membershipEnabled
+  )
   const clearAll = () => {
     filters.clearFilters()
     filters.clearSearch()
@@ -103,9 +107,11 @@ function ModelCatalog() {
     onGroupChange: filters.setGroupFilter,
     onTagChange: filters.setTagFilter,
     vendors: catalog.vendors,
-    groups: Object.keys(catalog.usableGroup).filter(
-      (group) => !EXCLUDED_GROUPS.includes(group)
-    ),
+    groups: catalog.membershipEnabled
+      ? []
+      : Object.keys(catalog.usableGroup).filter(
+          (group) => !EXCLUDED_GROUPS.includes(group)
+        ),
     groupRatios: catalog.groupRatio,
     tags: filters.availableTags,
     models: catalog.models,

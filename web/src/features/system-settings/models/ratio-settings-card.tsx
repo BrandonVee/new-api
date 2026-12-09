@@ -18,11 +18,13 @@ import {
   type ModelPricingConfig,
 } from '@/features/model-pricing/api'
 import { pricingOptions } from '@/features/model-pricing/pricing'
+import { useStatus } from '@/hooks/use-status'
 import { handleServerError } from '@/lib/handle-server-error'
 
 import { SettingsPageTitleStatusPortal } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
 import { useUpdateOption } from '../hooks/use-update-option'
+import { safeJsonParse } from '../utils/json-parser'
 import { positiveIntegerSchema } from '../utils/numeric-field'
 import { GroupRatioForm } from './group-ratio-form'
 import { ModelRatioForm } from './model-ratio-form'
@@ -114,6 +116,7 @@ const createModelSchema = (t: Translate) =>
 
 const createGroupSchema = (t: Translate) =>
   z.object({
+    MembershipSpendThresholds: createJsonStringField(t).optional(),
     GroupRatio: createJsonStringField(t),
     TopupGroupRatio: createJsonStringField(t),
     UserUsableGroups: createJsonStringField(t),
@@ -154,6 +157,7 @@ export function RatioSettingsCard({
   visibleTabs = ['models', 'groups', 'tool-prices', 'upstream-sync'],
 }: RatioSettingsCardProps) {
   const { t } = useTranslation()
+  const { status } = useStatus()
   const updateOption = useUpdateOption()
   const [confirmOpen, setConfirmOpen] = useState(false)
 
@@ -224,6 +228,9 @@ export function RatioSettingsCard({
   )
 
   const groupNormalizedDefaults = useRef({
+    MembershipSpendThresholds: normalizeJsonString(
+      groupDefaults.MembershipSpendThresholds ?? '{}'
+    ),
     GroupRatio: normalizeJsonString(groupDefaults.GroupRatio),
     TopupGroupRatio: normalizeJsonString(groupDefaults.TopupGroupRatio),
     UserUsableGroups: normalizeJsonString(groupDefaults.UserUsableGroups),
@@ -314,6 +321,9 @@ export function RatioSettingsCard({
 
   useEffect(() => {
     groupNormalizedDefaults.current = {
+      MembershipSpendThresholds: normalizeJsonString(
+        groupDefaults.MembershipSpendThresholds ?? '{}'
+      ),
       GroupRatio: normalizeJsonString(groupDefaults.GroupRatio),
       TopupGroupRatio: normalizeJsonString(groupDefaults.TopupGroupRatio),
       UserUsableGroups: normalizeJsonString(groupDefaults.UserUsableGroups),
@@ -391,8 +401,31 @@ export function RatioSettingsCard({
 
   const saveGroupRatios = useCallback(
     async (values: GroupFormValues) => {
+      const levels = normalizeJsonString(values.GroupRatio)
+      let spendThresholds = normalizeJsonString(
+        values.MembershipSpendThresholds ?? '{}'
+      )
+      if (status?.membership_levels_enabled === true) {
+        const levelRatios = safeJsonParse<Record<string, number>>(levels, {
+          fallback: {},
+        })
+        const thresholds = safeJsonParse<Record<string, string>>(
+          spendThresholds,
+          {
+            fallback: {},
+          }
+        )
+        spendThresholds = JSON.stringify(
+          Object.fromEntries(
+            Object.entries(thresholds).filter(([level]) =>
+              Object.hasOwn(levelRatios, level)
+            )
+          )
+        )
+      }
       const normalized = {
-        GroupRatio: normalizeJsonString(values.GroupRatio),
+        GroupRatio: levels,
+        MembershipSpendThresholds: spendThresholds,
         TopupGroupRatio: normalizeJsonString(values.TopupGroupRatio),
         UserUsableGroups: normalizeJsonString(values.UserUsableGroups),
         GroupGroupRatio: normalizeJsonString(values.GroupGroupRatio),
@@ -416,14 +449,22 @@ export function RatioSettingsCard({
         (key) => normalized[key] !== groupNormalizedDefaults.current[key]
       )
 
-      for (const key of updates) {
-        const apiKey = apiKeyMap[key] || key
-        await updateOption.mutateAsync({ key: apiKey, value: normalized[key] })
+      try {
+        for (const key of updates) {
+          const apiKey = apiKeyMap[key] || key
+          await updateOption.mutateAsync({
+            key: apiKey,
+            value: normalized[key],
+          })
+        }
+      } catch {
+        // The shared mutation displays the server's validation error.
+        return
       }
 
       groupNormalizedDefaults.current = normalized
     },
-    [updateOption]
+    [status?.membership_levels_enabled, updateOption]
   )
 
   const handleResetRatios = useCallback(() => {
@@ -496,6 +537,10 @@ export function RatioSettingsCard({
           form={groupForm}
           onSave={saveGroupRatios}
           isSaving={updateOption.isPending}
+          membershipEnabled={status?.membership_levels_enabled === true}
+          onMembershipEnabledChange={(value) =>
+            updateOption.mutate({ key: 'MembershipLevelsEnabled', value })
+          }
         />
       )
     }

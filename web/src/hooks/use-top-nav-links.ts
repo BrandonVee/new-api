@@ -1,18 +1,11 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import type { TopNavLink } from '@/components/layout/types'
 import { useStatus } from '@/hooks/use-status'
 import { KAIMING_ENERGY_WEBSITE_URL, resolveDocsLink } from '@/lib/constants'
 import { parseHeaderNavModulesFromStatus } from '@/lib/nav-modules'
 import { useAuthStore } from '@/stores/auth-store'
-
-export type TopNavLink = {
-  title: string
-  href: string
-  disabled?: boolean
-  requiresAuth?: boolean
-  external?: boolean
-}
 
 /**
  * Generate top navigation links based on HeaderNavModules configuration from backend /api/status
@@ -71,11 +64,12 @@ export function useTopNavLinks(): TopNavLink[] {
   }
 
   // Docs (supports external links)
-  if (modules?.docs !== false) {
+  if (modules?.docs !== false && docsLink !== '/') {
     links.push({
       title: t('Docs'),
       href: docsLink,
-      external: docsLink.startsWith('http'),
+      external: !docsLink.startsWith('/'),
+      reloadDocument: true,
     })
   }
 

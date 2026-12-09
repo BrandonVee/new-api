@@ -3,6 +3,7 @@ package setting
 import (
 	"encoding/json"
 	"maps"
+	"strings"
 	"sync"
 
 	"github.com/BrandonVee/ai-gateway/common"
@@ -52,4 +53,20 @@ func GetUsableGroupDescription(groupName string) string {
 		return desc
 	}
 	return groupName
+}
+
+func GetMembershipLevelName(level string) string {
+	name := strings.TrimSpace(GetUsableGroupDescription(level))
+	switch {
+	case level == "default" && (name == "Default group" || name == level || name == ""):
+		return "Default"
+	case level == "vip" && (name == "VIP group" || name == level || name == ""):
+		return "VIP"
+	case level == "svip" && (name == level || name == ""):
+		return "SVIP"
+	case name == "":
+		return level
+	default:
+		return name
+	}
 }

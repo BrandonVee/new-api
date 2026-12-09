@@ -8,7 +8,7 @@ const repository = path.resolve(site, "..");
 await mkdir(path.join(site, "public/openapi"), { recursive: true });
 await mkdir(path.join(site, "reference"), { recursive: true });
 await copyFile(
-  path.join(repository, "web/public/ai-gateway-logo.png"),
+  path.join(repository, "web/public/kaiming-energy/logo-seal.png"),
   path.join(site, "public/logo.png"),
 );
 

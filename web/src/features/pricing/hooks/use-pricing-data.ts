@@ -12,7 +12,7 @@ export function usePricingData(enabled = true) {
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['pricing'],
     queryFn: async () => requireServerSuccess(await getPricing()),
-    staleTime: 5 * 60 * 1000,
+    staleTime: status?.membership_levels_enabled === true ? 0 : 5 * 60 * 1000,
     enabled,
   })
 
@@ -42,6 +42,7 @@ export function usePricingData(enabled = true) {
         vendor_icon: vendor?.icon,
         vendor_description: vendor?.description,
         group_ratio: data.group_ratio,
+        membership_level: data.membership_level,
       }
     })
   }, [data])
@@ -53,6 +54,10 @@ export function usePricingData(enabled = true) {
     usableGroup: data?.usable_group ?? {},
     endpointMap: data?.supported_endpoint ?? {},
     autoGroups: data?.auto_groups ?? [],
+    membershipEnabled:
+      status?.membership_levels_enabled === true ||
+      data?.membership_level !== undefined,
+    membershipLevel: data?.membership_level,
     isLoading,
     error,
     refetch,

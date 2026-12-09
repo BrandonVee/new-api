@@ -328,7 +328,7 @@
       "get": {
         "summary": "获取定价信息",
         "deprecated": false,
-        "description": "🔓 无需鉴权（可选登录）",
+        "description": "访问权限由模型广场设置控制。启用会员等级后，已认证请求返回当前账号的定价，匿名请求返回默认等级的定价。",
         "tags": [
           "系统"
         ],
@@ -336,7 +336,27 @@
         "responses": {
           "200": {
             "description": "成功",
-            "headers": {}
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "membership_level": {
+                      "description": "当前定价所用的会员等级。传统分组模式下省略，无有效等级时返回 null。",
+                      "type": "object",
+                      "nullable": true,
+                      "required": ["id", "name", "ratio"],
+                      "properties": {
+                        "id": { "type": "string" },
+                        "name": { "type": "string" },
+                        "ratio": { "type": "number", "minimum": 0 }
+                      }
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "security": [

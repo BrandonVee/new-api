@@ -3,6 +3,7 @@ package controller
 import (
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -347,7 +348,16 @@ func EnabledListModels(c *gin.Context) {
 
 func RetrieveModel(c *gin.Context, modelType int) {
 	modelId := c.Param("model")
-	if aiModel, ok := openAIModelsMap[modelId]; ok {
+	aiModel, found := openAIModelsMap[modelId]
+	if _, membership := common.GetContextKeyType[float64](c, constant.ContextKeyMembershipRatio); membership {
+		level := common.GetContextKeyString(c, constant.ContextKeyUsingGroup)
+		found = found && slices.Contains(model.GetGroupEnabledModels(level), modelId)
+		if found && common.GetContextKeyBool(c, constant.ContextKeyTokenModelLimitEnabled) {
+			limits, _ := common.GetContextKeyType[map[string]bool](c, constant.ContextKeyTokenModelLimit)
+			found = limits[modelId] || limits[ratio_setting.RoutingMatchModelName(modelId)]
+		}
+	}
+	if found {
 		switch modelType {
 		case constant.ChannelTypeAnthropic:
 			c.JSON(200, dto.AnthropicModel{

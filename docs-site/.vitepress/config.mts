@@ -165,6 +165,7 @@ export default defineConfig({
   markdown: { lineNumbers: true },
   themeConfig: {
     siteTitle: "开明能源 · 使用指南",
+    logo: "/logo.png",
     nav: [
       { text: "功能概述", link: "/guide/overview", activeMatch: "/guide/overview" },
       { text: "用户指南", link: "/user/auth", activeMatch: "/user/" },

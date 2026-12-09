@@ -74,6 +74,8 @@ export type GroupSettingsSection =
   | 'auto'
 
 type GroupRatioVisualEditorProps = {
+  membershipEnabled?: boolean
+  membershipSpendThresholds?: string
   section: GroupSettingsSection
   onSectionChange: (section: GroupSettingsSection) => void
   defaultUseAutoGroupField: ReactNode
@@ -249,6 +251,8 @@ function GroupNameSelect(props: GroupNameSelectProps) {
 }
 
 export const GroupRatioVisualEditor = memo(function GroupRatioVisualEditor({
+  membershipEnabled,
+  membershipSpendThresholds,
   section,
   onSectionChange,
   defaultUseAutoGroupField,
@@ -324,6 +328,19 @@ export const GroupRatioVisualEditor = memo(function GroupRatioVisualEditor({
     () => registryNames.filter((name) => !autoGroupsList.includes(name)),
     [registryNames, autoGroupsList]
   )
+
+  if (membershipEnabled) {
+    return (
+      <GroupPricingTable
+        membershipEnabled
+        membershipSpendThresholds={membershipSpendThresholds}
+        groupRatio={groupRatio}
+        userUsableGroups={userUsableGroups}
+        topupGroupRatio={topupGroupRatio}
+        onChange={onChange}
+      />
+    )
+  }
 
   return (
     <Tabs
@@ -454,14 +471,18 @@ export const GroupRatioVisualEditor = memo(function GroupRatioVisualEditor({
 })
 
 type GroupPricingTableProps = {
+  membershipEnabled?: boolean
+  membershipSpendThresholds?: string
   groupRatio: string
   userUsableGroups: string
   topupGroupRatio: string
   onChange: (field: string, value: string) => void
-  onShowDetail: (name: string) => void
+  onShowDetail?: (name: string) => void
 }
 
 function GroupPricingTable({
+  membershipEnabled,
+  membershipSpendThresholds = '{}',
   groupRatio,
   userUsableGroups,
   topupGroupRatio,
@@ -469,6 +490,13 @@ function GroupPricingTable({
   onShowDetail,
 }: GroupPricingTableProps) {
   const { t } = useTranslation()
+  const thresholds = safeJsonParse<Record<string, string>>(
+    membershipSpendThresholds,
+    {
+      fallback: {},
+      context: 'membership spend thresholds',
+    }
+  )
   const [search, setSearch] = useState('')
   const [rows, setRows] = useState<GroupPricingRow[]>(() =>
     buildGroupPricingRows(groupRatio, userUsableGroups, topupGroupRatio)
@@ -510,20 +538,32 @@ function GroupPricingTable({
       value: string | number | boolean
     ) => {
       emitRows(
-        rows.map((row) => (row._id === id ? { ...row, [field]: value } : row))
+        rows.map((row) => {
+          if (row._id !== id) return row
+          if (membershipEnabled && field === 'description') {
+            const description = String(value)
+            return {
+              ...row,
+              description,
+              selectable: Boolean(description.trim()),
+            }
+          }
+          return { ...row, [field]: value }
+        })
       )
     },
-    [emitRows, rows]
+    [emitRows, membershipEnabled, rows]
   )
 
   const addRow = useCallback(() => {
     setSearch('')
     const existingNames = new Set(rows.map((row) => row.name))
     let index = 1
-    let name = `group_${index}`
+    const prefix = membershipEnabled ? 'level' : 'group'
+    let name = `${prefix}_${index}`
     while (existingNames.has(name)) {
       index += 1
-      name = `group_${index}`
+      name = `${prefix}_${index}`
     }
     emitRows([
       {
@@ -531,12 +571,12 @@ function GroupPricingTable({
         name,
         ratio: '1',
         topupRatio: '',
-        selectable: true,
+        selectable: !membershipEnabled,
         description: '',
       },
       ...rows,
     ])
-  }, [emitRows, rows])
+  }, [emitRows, membershipEnabled, rows])
 
   const removeRow = useCallback(
     (id: string) => {
@@ -558,11 +598,17 @@ function GroupPricingTable({
   }, [rows])
 
   const query = search.trim().toLowerCase()
+  const title = membershipEnabled ? t('Membership levels') : t('Pricing groups')
+  const nameLabel = membershipEnabled ? t('ID') : t('Group name')
+  const descriptionLabel = membershipEnabled
+    ? t('Display Name')
+    : t('Group description')
   const visibleRows = rows.filter(
     (row) =>
-      !query ||
-      row.name.toLowerCase().includes(query) ||
-      row.description.toLowerCase().includes(query)
+      (!membershipEnabled || (row.name !== 'auto' && row.name !== 'all')) &&
+      (!query ||
+        row.name.toLowerCase().includes(query) ||
+        row.description.toLowerCase().includes(query))
   )
 
   return (
@@ -570,16 +616,25 @@ function GroupPricingTable({
       <CardHeader className={sectionHeaderClassName}>
         <div className='flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between'>
           <div>
-            <CardTitle>{t('Pricing groups')}</CardTitle>
-            <CardDescription>
-              {t(
-                'All group names live here. Ratio applies when calls are billed as this group; top-up ratio applies to users whose account is in this group.'
-              )}
-            </CardDescription>
+            <CardTitle>{title}</CardTitle>
+            {membershipEnabled && (
+              <CardDescription>
+                {t(
+                  'Set a spend threshold to unlock a level automatically. Leave it blank for manual assignment.'
+                )}
+              </CardDescription>
+            )}
+            {!membershipEnabled && (
+              <CardDescription>
+                {t(
+                  'All group names live here. Ratio applies when calls are billed as this group; top-up ratio applies to users whose account is in this group.'
+                )}
+              </CardDescription>
+            )}
           </div>
           <Button onClick={addRow} size='sm' className='sm:self-start'>
             <Plus className='mr-2 h-4 w-4' />
-            {t('Add group')}
+            {membershipEnabled ? t('Add level') : t('Add group')}
           </Button>
         </div>
       </CardHeader>
@@ -592,8 +647,16 @@ function GroupPricingTable({
             <InputGroupInput
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              aria-label={t('Search groups by name or description')}
-              placeholder={t('Search groups by name or description')}
+              aria-label={
+                membershipEnabled
+                  ? t('Search')
+                  : t('Search groups by name or description')
+              }
+              placeholder={
+                membershipEnabled
+                  ? t('Search')
+                  : t('Search groups by name or description')
+              }
             />
             {search && (
               <InputGroupAddon align='inline-end'>
@@ -609,7 +672,7 @@ function GroupPricingTable({
           </InputGroup>
           <StaticDataTable
             tableClassName='min-w-[760px]'
-            tableProps={{ 'aria-label': t('Pricing groups') }}
+            tableProps={{ 'aria-label': title }}
             data={visibleRows}
             getRowKey={(row) => row._id}
             emptyClassName='text-muted-foreground h-20 text-sm'
@@ -637,12 +700,13 @@ function GroupPricingTable({
             columns={[
               {
                 id: 'group',
-                header: t('Group name'),
+                header: nameLabel,
                 className: 'min-w-40',
                 cell: (row) => (
                   <Input
                     value={row.name}
-                    aria-label={t('Group name')}
+                    aria-label={nameLabel}
+                    disabled={membershipEnabled && row.name === 'default'}
                     onChange={(event) =>
                       updateRow(row._id, 'name', event.target.value)
                     }
@@ -685,32 +749,70 @@ function GroupPricingTable({
                   />
                 ),
               },
-              {
-                id: 'selectable',
-                header: t('User selectable'),
-                className: 'w-28 text-center',
-                cell: (row) => (
-                  <div className='flex justify-center'>
-                    <Checkbox
-                      checked={row.selectable}
-                      onCheckedChange={(checked) =>
-                        updateRow(row._id, 'selectable', checked === true)
-                      }
-                      aria-label={t('User selectable')}
-                    />
-                  </div>
-                ),
-              },
+              ...(!membershipEnabled
+                ? [
+                    {
+                      id: 'selectable',
+                      header: t('User selectable'),
+                      className: 'w-28 text-center',
+                      cell: (row: GroupPricingRow) => (
+                        <div className='flex justify-center'>
+                          <Checkbox
+                            checked={row.selectable}
+                            onCheckedChange={(checked) =>
+                              updateRow(row._id, 'selectable', checked === true)
+                            }
+                            aria-label={t('User selectable')}
+                          />
+                        </div>
+                      ),
+                    },
+                  ]
+                : []),
+              ...(membershipEnabled
+                ? [
+                    {
+                      id: 'spend-threshold',
+                      header: t('Minimum spend (USD)'),
+                      className: 'w-36',
+                      cell: (row: GroupPricingRow) =>
+                        row.name === 'default' || !row.name.trim() ? null : (
+                          <Input
+                            type='number'
+                            min={0.01}
+                            max={1_000_000_000}
+                            step={0.01}
+                            value={thresholds[row.name.trim()] ?? ''}
+                            aria-label={t('Minimum spend (USD)')}
+                            placeholder={t('Not set')}
+                            onChange={(event) => {
+                              const next = { ...thresholds }
+                              const amount = event.target.value
+                              if (amount) {
+                                next[row.name.trim()] = amount
+                              } else {
+                                delete next[row.name.trim()]
+                              }
+                              onChange(
+                                'MembershipSpendThresholds',
+                                JSON.stringify(next)
+                              )
+                            }}
+                          />
+                        ),
+                    },
+                  ]
+                : []),
               {
                 id: 'description',
-                header: t('Description'),
+                header: membershipEnabled ? descriptionLabel : t('Description'),
                 className: 'min-w-56',
                 cell: (row) =>
-                  row.selectable ? (
+                  membershipEnabled || row.selectable ? (
                     <Input
                       value={row.description}
-                      aria-label={t('Group description')}
-                      placeholder={t('Group description')}
+                      aria-label={descriptionLabel}
+                      placeholder={descriptionLabel}
                       onChange={(event) =>
                         updateRow(row._id, 'description', event.target.value)
                       }
@@ -728,19 +830,22 @@ function GroupPricingTable({
                 cellClassName: 'text-right',
                 cell: (row) => (
                   <div className='flex justify-end gap-1'>
-                    <Button
-                      variant='ghost'
-                      size='sm'
-                      onClick={() => onShowDetail(row.name.trim())}
-                      disabled={!row.name.trim()}
-                      aria-label={t('Details')}
-                    >
-                      <Info className='h-4 w-4' />
-                    </Button>
+                    {onShowDetail && (
+                      <Button
+                        variant='ghost'
+                        size='sm'
+                        onClick={() => onShowDetail(row.name.trim())}
+                        disabled={!row.name.trim()}
+                        aria-label={t('Details')}
+                      >
+                        <Info className='h-4 w-4' />
+                      </Button>
+                    )}
                     <Button
                       variant='ghost'
                       size='sm'
                       onClick={() => removeRow(row._id)}
+                      disabled={membershipEnabled && row.name === 'default'}
                       aria-label={t('Delete')}
                     >
                       <Trash2 className='h-4 w-4' />

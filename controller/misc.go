@@ -17,6 +17,7 @@ import (
 	"github.com/BrandonVee/ai-gateway/setting"
 	"github.com/BrandonVee/ai-gateway/setting/console_setting"
 	"github.com/BrandonVee/ai-gateway/setting/operation_setting"
+	"github.com/BrandonVee/ai-gateway/setting/ratio_setting"
 	"github.com/BrandonVee/ai-gateway/setting/system_setting"
 
 	"github.com/gin-gonic/gin"
@@ -71,6 +72,7 @@ func GetStatus(c *gin.Context) {
 		"turnstile_check":             common.TurnstileCheckEnabled,
 		"turnstile_site_key":          common.TurnstileSiteKey,
 		"docs_link":                   operation_setting.GetGeneralSetting().DocsLink,
+		"membership_levels_enabled":   ratio_setting.MembershipLevelsEnabled(),
 		"quota_per_unit":              common.QuotaPerUnit,
 		// 兼容旧前端：保留 display_in_currency，同时提供新的 quota_display_type
 		"display_in_currency":           operation_setting.IsCurrencyDisplay(),

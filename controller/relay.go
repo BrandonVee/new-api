@@ -634,6 +634,9 @@ func executeTaskSubmissionWith(
 		PerCallBilling:  common.StringsContains(constant.TaskPricePatches, relayInfo.OriginModelName) || relayInfo.PriceData.UsePrice,
 		TieredSnapshot:  relayInfo.TieredBillingSnapshot,
 	}
+	if _, ok := common.GetContextKeyType[float64](c, constant.ContextKeyMembershipRatio); ok {
+		task.PrivateData.BillingContext.MembershipLevel = relayInfo.UserGroup
+	}
 	task.Quota = result.Quota
 	task.Data = result.TaskData
 	if len(result.PluginState) > 0 {
@@ -702,6 +705,9 @@ func executeTaskSubmissionWith(
 	}
 	if task.Status != model.TaskStatusFailure {
 		service.MarkRequestPolicySuccess(c, nil)
+		if task.Status == model.TaskStatusSuccess {
+			model.RecordSettledMembershipSpend(c.Request.Context(), task.UserId, task.Quota)
+		}
 	} else {
 		policy.AddEvent(service.PolicyEvent{Decision: service.PolicyDecision{Action: "stop", Reason: "task_failed", Source: "upstream"}})
 	}

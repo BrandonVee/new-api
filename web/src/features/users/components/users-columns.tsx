@@ -14,6 +14,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
+import { useStatus } from '@/hooks/use-status'
 import { getCurrencyDisplay } from '@/lib/currency'
 import { formatQuota } from '@/lib/format'
 import { useSystemConfigStore } from '@/stores/system-config-store'
@@ -33,6 +34,8 @@ export function useUsersColumns(): ColumnDef<User>[] {
   const currencyConfig = useSystemConfigStore((state) => state.config.currency)
   const { meta: currency } = getCurrencyDisplay()
   const quotaUnit = currency.kind === 'tokens' ? t('Tokens') : currency.symbol
+  const { status } = useStatus()
+  const membershipEnabled = status?.membership_levels_enabled === true
   return useMemo<ColumnDef<User>[]>(
     () => [
       {
@@ -178,9 +181,10 @@ export function useUsersColumns(): ColumnDef<User>[] {
       },
       {
         accessorKey: 'group',
-        header: t('User Group'),
+        header: membershipEnabled ? t('Membership level') : t('User Group'),
         cell: ({ row }) => {
-          const group = row.getValue('group') as string
+          const group =
+            row.original.effective_membership_level ?? row.original.group
           return (
             <BadgeCell>
               <GroupBadge group={group} className='font-normal' />
@@ -280,6 +284,6 @@ export function useUsersColumns(): ColumnDef<User>[] {
     ],
     // formatQuota reads the currency configuration from the store.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [t, quotaUnit, currencyConfig]
+    [t, quotaUnit, currencyConfig, membershipEnabled]
   )
 }

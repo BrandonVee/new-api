@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/BrandonVee/ai-gateway/common"
+	"github.com/BrandonVee/ai-gateway/constant"
 	"github.com/BrandonVee/ai-gateway/i18n"
 	"github.com/BrandonVee/ai-gateway/logger"
 	"github.com/BrandonVee/ai-gateway/model"
@@ -40,6 +41,10 @@ func HandleGroupRatio(ctx *gin.Context, relayInfo *relaycommon.RelayInfo) hostty
 	groupRatioInfo := hosttypes.GroupRatioInfo{
 		GroupRatio:        1.0, // default ratio
 		GroupSpecialRatio: -1,
+	}
+	if ratio, ok := common.GetContextKeyType[float64](ctx, constant.ContextKeyMembershipRatio); ok {
+		groupRatioInfo.GroupRatio = ratio
+		return groupRatioInfo
 	}
 
 	// check auto group

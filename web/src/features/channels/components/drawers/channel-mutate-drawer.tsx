@@ -90,6 +90,7 @@ import { SecureVerificationDialog } from '@/features/auth/secure-verification'
 import { PluginIcon } from '@/features/task-plugins/components/plugin-icon'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { useHiddenClickUnlock } from '@/hooks/use-hidden-click-unlock'
+import { useStatus } from '@/hooks/use-status'
 import {
   ADMIN_PERMISSION_ACTIONS,
   ADMIN_PERMISSION_RESOURCES,
@@ -390,6 +391,8 @@ export function ChannelMutateDrawer({
   currentRow,
 }: ChannelMutateDrawerProps) {
   const { t } = useTranslation()
+  const { status } = useStatus()
+  const membershipEnabled = status?.membership_levels_enabled === true
   const queryClient = useQueryClient()
   const { setOpen } = useChannels()
   const currentUser = useAuthStore((s) => s.auth.user)
@@ -3500,10 +3503,14 @@ export function ChannelMutateDrawer({
               render={({ field }) => (
                 <FormItem className='space-y-3'>
                   <div className='space-y-1'>
-                    <FormLabel required>{t('Groups')}</FormLabel>
-                    <FormDescription>
-                      {t(FIELD_DESCRIPTIONS.GROUP)}
-                    </FormDescription>
+                    <FormLabel required>
+                      {membershipEnabled ? t('Membership levels') : t('Groups')}
+                    </FormLabel>
+                    {!membershipEnabled && (
+                      <FormDescription>
+                        {t(FIELD_DESCRIPTIONS.GROUP)}
+                      </FormDescription>
+                    )}
                   </div>
                   <FormControl>
                     {isLoadingGroups ? (
@@ -3513,7 +3520,11 @@ export function ChannelMutateDrawer({
                         options={groupOptions}
                         selected={field.value}
                         onChange={field.onChange}
-                        placeholder={t(FIELD_PLACEHOLDERS.GROUP)}
+                        placeholder={
+                          membershipEnabled
+                            ? t('Membership levels')
+                            : t(FIELD_PLACEHOLDERS.GROUP)
+                        }
                       />
                     )}
                   </FormControl>

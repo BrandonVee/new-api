@@ -1,8 +1,8 @@
 import { VChart } from '@visactor/react-vchart'
-import { PieChart } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { useChartTheme } from '@/lib/use-chart-theme'
 import { VCHART_OPTION } from '@/lib/vchart'
 
@@ -194,20 +194,18 @@ export function MarketShareSection(props: MarketShareSectionProps) {
   const right = visible.slice(half)
 
   return (
-    <section className='bg-card overflow-hidden rounded-lg border'>
-      {/* Chart block ----------------------------------------------------- */}
-      <header className='px-5 py-4'>
-        <h2 className='text-foreground inline-flex items-center gap-2 text-base font-semibold'>
-          <PieChart className='text-primary size-4' />
+    <Card className='border-border rounded-2xl border py-4 shadow-xs ring-0 sm:py-5'>
+      <CardHeader className='sm:px-6'>
+        <h2 className='text-lg font-semibold tracking-tight'>
           {t('Market Share')}
         </h2>
-        <p className='text-muted-foreground mt-1 text-sm'>
+        <p className='text-muted-foreground text-sm'>
           {t(PERIOD_DESCRIPTIONS[props.period])}
         </p>
-      </header>
+      </CardHeader>
 
-      <div className='px-5 pb-5'>
-        <div className='h-60 sm:h-72'>
+      <CardContent className='sm:px-6'>
+        <div className='bg-muted/35 border-border/60 h-60 rounded-xl border p-2 sm:h-72 sm:p-3'>
           {themeReady && spec ? (
             <VChart
               key={`vendor-share-${resolvedTheme}-${props.period}`}
@@ -219,37 +217,29 @@ export function MarketShareSection(props: MarketShareSectionProps) {
               option={VCHART_OPTION}
             />
           ) : (
-            <div className='text-muted-foreground/80 flex h-full items-center justify-center text-xs'>
+            <div className='text-muted-foreground flex h-full items-center justify-center px-2 text-center text-xs'>
               {t('No history data available')}
             </div>
           )}
         </div>
-      </div>
+      </CardContent>
 
-      {/* Vendor list block ----------------------------------------------- */}
-      <div className='border-t'>
-        <header className='px-5 pt-4 pb-2'>
-          <h3 className='text-foreground text-sm font-semibold'>
-            {t('By model author')}
-          </h3>
-          <p className='text-muted-foreground/80 mt-0.5 text-xs'>
-            {t('Vendors ranked by aggregated token volume')}
-          </p>
-        </header>
+      <CardContent className='border-border border-t pt-4 sm:px-6'>
+        <h3 className='text-sm font-semibold'>{t('By model author')}</h3>
         {visible.length === 0 ? (
-          <div className='text-muted-foreground/80 px-5 py-8 text-center text-sm'>
+          <p className='text-muted-foreground py-6 text-center text-sm'>
             {t('No vendor data available')}
-          </div>
+          </p>
         ) : (
-          <div className='grid grid-cols-1 gap-x-8 px-5 pt-1 pb-4 md:grid-cols-2'>
+          <div className='grid grid-cols-1 gap-x-8 pt-1 md:grid-cols-2'>
             <VendorList rows={left} colourMap={colourMap} />
             {right.length > 0 && (
               <VendorList rows={right} colourMap={colourMap} />
             )}
           </div>
         )}
-      </div>
-    </section>
+      </CardContent>
+    </Card>
   )
 }
 
@@ -260,9 +250,12 @@ function VendorList(props: {
   return (
     <ul>
       {props.rows.map((vendor) => (
-        <li key={vendor.vendor} className='flex items-center gap-3 py-2.5'>
-          <span className='text-muted-foreground/80 w-6 shrink-0 text-right font-mono text-xs tabular-nums'>
-            {vendor.rank}.
+        <li
+          key={vendor.vendor}
+          className='border-border/70 flex items-center gap-2.5 border-b py-2.5 last:border-b-0 sm:gap-3'
+        >
+          <span className='text-muted-foreground w-7 shrink-0 text-center text-xs font-medium tabular-nums'>
+            {vendor.rank}
           </span>
           <span
             aria-hidden
@@ -278,10 +271,10 @@ function VendorList(props: {
             {vendor.vendor}
           </VendorLink>
           <div className='shrink-0 text-right'>
-            <div className='text-foreground font-mono text-sm font-semibold tabular-nums'>
+            <div className='text-foreground text-sm font-semibold tabular-nums'>
               {formatTokens(vendor.total_tokens)}
             </div>
-            <div className='text-muted-foreground/80 font-mono text-[11px] tabular-nums'>
+            <div className='text-muted-foreground text-xs tabular-nums'>
               {formatShare(vendor.share)}
             </div>
           </div>

@@ -37,14 +37,15 @@ function normalizeViewMode(value: unknown): ViewMode {
   return VIEW_MODES.CARD
 }
 
-export function useFilters(models: PricingModel[]) {
+export function useFilters(models: PricingModel[], membershipEnabled = false) {
   const search = useSearch({ from: '/pricing/' })
-  return useCatalogFilters(models, search)
+  return useCatalogFilters(models, search, membershipEnabled)
 }
 
 export function useCatalogFilters(
   models: PricingModel[],
-  initial: FilterState = {}
+  initial: FilterState = {},
+  membershipEnabled = false
 ) {
   const [filterState, setFilterState] = useState<FilterState>(initial)
 
@@ -54,7 +55,9 @@ export function useCatalogFilters(
     sortOptions.find((option) => option === filterState.sort) ??
     SORT_OPTIONS.NAME
   const vendorFilter = filterState.vendor || FILTER_ALL
-  const groupFilter = filterState.group || FILTER_ALL
+  const groupFilter = membershipEnabled
+    ? FILTER_ALL
+    : filterState.group || FILTER_ALL
   const quotaTypeFilter = filterState.quotaType || QUOTA_TYPES.ALL
   const endpointTypeFilter = filterState.endpointType || ENDPOINT_TYPES.ALL
   const tagFilter = filterState.tag || FILTER_ALL

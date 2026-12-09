@@ -1,6 +1,7 @@
 package model
 
 import (
+	"errors"
 	"maps"
 	"strconv"
 	"strings"
@@ -155,6 +156,8 @@ func InitOptionMap() {
 	common.OptionMap["CacheRatio"] = ratio_setting.CacheRatio2JSONString()
 	common.OptionMap["CreateCacheRatio"] = ratio_setting.CreateCacheRatio2JSONString()
 	common.OptionMap["GroupRatio"] = ratio_setting.GroupRatio2JSONString()
+	common.OptionMap["MembershipLevelsEnabled"] = strconv.FormatBool(ratio_setting.MembershipLevelsEnabled())
+	common.OptionMap[ratio_setting.MembershipSpendThresholdsOption] = "{}"
 	common.OptionMap["GroupGroupRatio"] = ratio_setting.GroupGroupRatio2JSONString()
 	common.OptionMap["UserUsableGroups"] = setting.UserUsableGroups2JSONString()
 	common.OptionMap["CompletionRatio"] = ratio_setting.CompletionRatio2JSONString()
@@ -247,6 +250,28 @@ func validateOptionValue(key string, value string) error {
 	if key == "MaxTokenAutoGroups" {
 		return setting.ValidateMaxTokenAutoGroups(value)
 	}
+	switch key {
+	case ratio_setting.MembershipSpendThresholdsOption:
+		return ratio_setting.ValidateMembershipSpendThresholds(value)
+	case "MembershipLevelsEnabled":
+		if value != "true" && value != "false" {
+			return errors.New("invalid membership levels setting")
+		}
+		if _, _, ok := ratio_setting.ResolveMembershipLevel(""); value == "true" && !ok {
+			return errors.New("the default membership level must be configured")
+		}
+	case "GroupRatio", "group_ratio_setting.group_ratio":
+		if ratio_setting.MembershipLevelsEnabled() {
+			var levels map[string]float64
+			if err := common.UnmarshalJsonStr(value, &levels); err != nil {
+				return err
+			}
+			if _, ok := levels[ratio_setting.DefaultMembershipLevel]; !ok {
+				return errors.New("the default membership level must be configured")
+			}
+			return ratio_setting.CheckGroupRatio(value)
+		}
+	}
 	return nil
 }
 
@@ -260,6 +285,15 @@ func UpdateOption(key string, value string) error {
 	}
 	if IsModelPricingOption(key) {
 		return UpdateModelPricingOptions(map[string]string{key: value})
+	}
+	if key == "MembershipLevelsEnabled" || key == ratio_setting.MembershipSpendThresholdsOption {
+		return UpdateOptionsBulk(map[string]string{key: value})
+	}
+	if ratio_setting.MembershipLevelsEnabled() {
+		switch key {
+		case "GroupRatio", "group_ratio_setting.group_ratio", "TopupGroupRatio", "UserUsableGroups":
+			return UpdateOptionsBulk(map[string]string{key: value})
+		}
 	}
 	if err := validateOptionValue(key, value); err != nil {
 		return err
@@ -347,6 +381,11 @@ func UpdateOptionsBulk(values map[string]string) error {
 }
 
 func updateOptionMap(key string, value string) (err error) {
+	if key == ratio_setting.MembershipSpendThresholdsOption {
+		if err := ratio_setting.SetMembershipSpendThresholds(value); err != nil {
+			return err
+		}
+	}
 	if key == "SystemName" {
 		switch strings.ToLower(strings.TrimSpace(value)) {
 		case "", "new api", "newapi", "new-api", "ai-gateway", "ai- gateway":
@@ -458,6 +497,8 @@ func updateOptionMap(key string, value string) (err error) {
 			setting.CheckSensitiveOnPromptEnabled = boolValue
 		case "ModelRequestRateLimitEnabled":
 			setting.ModelRequestRateLimitEnabled = boolValue
+		case "MembershipLevelsEnabled":
+			ratio_setting.SetMembershipLevelsEnabled(boolValue)
 		case "StopOnSensitiveEnabled":
 			setting.StopOnSensitiveEnabled = boolValue
 		case "SMTPSSLEnabled":

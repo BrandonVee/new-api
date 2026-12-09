@@ -158,7 +158,7 @@ describe('rankings response handling', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('loads the selected period and displays the returned model', async () => {
+  it('loads the selected period after keyboard activation and displays its model', async () => {
     const user = userEvent.setup()
     const request = vi
       .spyOn(api, 'get')
@@ -186,7 +186,11 @@ describe('rankings response handling', () => {
       await screen.findByRole('link', { name: 'model-week' })
     ).toBeVisible()
 
-    await user.click(screen.getByRole('tab', { name: 'Month' }))
+    screen.getByRole('tab', { name: 'Week' }).focus()
+    await user.keyboard('{ArrowRight}')
+    expect(screen.getByRole('tab', { name: 'Month' })).toHaveFocus()
+
+    await user.keyboard('{Enter}')
 
     expect(
       await screen.findByRole('link', { name: 'model-month' })
@@ -194,6 +198,9 @@ describe('rankings response handling', () => {
     expect(screen.getByRole('tab', { name: 'Month' })).toHaveAttribute(
       'aria-selected',
       'true'
+    )
+    expect(screen.getByRole('tabpanel', { name: 'Month' })).toContainElement(
+      screen.getByRole('link', { name: 'model-month' })
     )
     await waitFor(() =>
       expect(request).toHaveBeenCalledWith('/api/rankings', {

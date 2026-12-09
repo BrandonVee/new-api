@@ -15,6 +15,7 @@ const STATUS_RELATED_KEYS = new Set([
   'SidebarModulesAdmin',
   'Notice',
   'LogConsumeEnabled',
+  'MembershipLevelsEnabled',
   'log_setting.user_export_enabled',
   'log_setting.max_range_days',
   'QuotaPerUnit',
@@ -44,6 +45,24 @@ export function useUpdateOption() {
       if (data.success) {
         // Always refresh system-options
         queryClient.invalidateQueries({ queryKey: ['system-options'] })
+        if (
+          [
+            'MembershipLevelsEnabled',
+            'MembershipSpendThresholds',
+            'GroupRatio',
+            'UserUsableGroups',
+          ].includes(variables.key)
+        ) {
+          for (const key of [
+            'pricing',
+            'groups',
+            'user-groups',
+            'user-models',
+            'token-auto-groups',
+          ]) {
+            queryClient.invalidateQueries({ queryKey: [key] })
+          }
+        }
 
         // If updating frontend-display-related config, also refresh status
         if (STATUS_RELATED_KEYS.has(variables.key)) {

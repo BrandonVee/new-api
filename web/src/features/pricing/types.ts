@@ -38,6 +38,7 @@ export type BillingPluginVariant = {
 }
 
 export type PricingModel = {
+  membership_level?: MembershipLevel | null
   billing_plugin_variants?: BillingPluginVariant[]
   id: number
   model_name: string
@@ -103,6 +104,8 @@ export type ModelCapability =
   | 'caching'
   | 'embeddings'
 
+type MembershipLevel = { id: string; name: string; ratio: number }
+
 export type PricingData = {
   success: boolean
   message?: string
@@ -112,6 +115,7 @@ export type PricingData = {
   usable_group: Record<string, { desc: string; ratio: number }>
   supported_endpoint: Record<string, string>
   auto_groups: string[]
+  membership_level?: MembershipLevel | null
 }
 
 export type TokenUnit = 'M' | 'K'

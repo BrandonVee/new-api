@@ -622,7 +622,20 @@ func TokenAuth() func(c *gin.Context) {
 
 		userGroup := userCache.Group
 		tokenGroup := token.Group
-		if tokenGroup != "" {
+		if ratio_setting.MembershipLevelsEnabled() {
+			level, ratio, ok, err := model.GetEffectiveMembershipLevel(token.UserId, userGroup)
+			if err != nil {
+				abortWithOpenAiMessage(c, http.StatusInternalServerError, common.TranslateMessage(c, i18n.MsgDatabaseError))
+				return
+			}
+			if !ok {
+				abortWithOpenAiMessage(c, http.StatusForbidden, i18n.T(c, i18n.MsgAuthTokenGroupDeprecated, map[string]any{"Group": level}))
+				return
+			}
+			userGroup = level
+			common.SetContextKey(c, constant.ContextKeyUserGroup, level)
+			common.SetContextKey(c, constant.ContextKeyMembershipRatio, ratio)
+		} else if tokenGroup != "" {
 			// check common.UserUsableGroups[userGroup]
 			if _, ok := service.GetUserUsableGroups(userGroup)[tokenGroup]; !ok {
 				abortWithOpenAiMessage(c, http.StatusForbidden, i18n.T(c, i18n.MsgAuthTokenGroupForbidden, map[string]any{"Group": tokenGroup}))
@@ -689,9 +702,15 @@ func SetupContextForToken(c *gin.Context, token *model.Token, parts ...string) e
 	} else {
 		c.Set("token_model_limit_enabled", false)
 	}
-	common.SetContextKey(c, constant.ContextKeyTokenGroup, token.Group)
-	common.SetContextKey(c, constant.ContextKeyTokenCrossGroupRetry, token.CrossGroupRetry)
-	if token.AutoGroups != "" {
+	_, hasMembership := common.GetContextKeyType[float64](c, constant.ContextKeyMembershipRatio)
+	if hasMembership {
+		common.SetContextKey(c, constant.ContextKeyTokenGroup, "")
+		common.SetContextKey(c, constant.ContextKeyTokenCrossGroupRetry, false)
+	} else {
+		common.SetContextKey(c, constant.ContextKeyTokenGroup, token.Group)
+		common.SetContextKey(c, constant.ContextKeyTokenCrossGroupRetry, token.CrossGroupRetry)
+	}
+	if !hasMembership && token.AutoGroups != "" {
 		autoGroups, err := token.GetAutoGroups()
 		if err != nil {
 			common.SysError(common.LogText("failed to parse auto groups for token %d: %v", token.Id, err))

@@ -1,5 +1,14 @@
+import { ArrowRight01Icon } from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useReducedMotion } from 'motion/react'
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type MouseEventHandler,
+  type ReactNode,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Dialog } from '@/components/dialog'
@@ -7,8 +16,9 @@ import { LanguageSwitcher } from '@/components/language-switcher'
 import { NotificationPopover } from '@/components/notification-popover'
 import { ProfileDropdown } from '@/components/profile-dropdown'
 import { ThemeSwitch } from '@/components/theme-switch'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { DASHBOARD_DEFAULT_SECTION } from '@/features/dashboard/section-registry'
 import { useNotifications } from '@/hooks/use-notifications'
 import { useSystemConfig } from '@/hooks/use-system-config'
 import { useTopNavLinks } from '@/hooks/use-top-nav-links'
@@ -25,6 +35,7 @@ import type { TopNavLink } from '../types'
 import { HeaderLogo } from './header-logo'
 
 const AUTH_PROMPT_SECONDS = 5
+const CONSOLE_TRANSITION = { types: ['enter-console'] }
 
 type AuthPromptTarget = {
   title: string
@@ -52,6 +63,38 @@ export interface PublicHeaderProps {
   showAuthButtons?: boolean
   showNotifications?: boolean
   className?: string
+}
+
+function ConsoleEntry(props: {
+  onClick: MouseEventHandler<HTMLAnchorElement>
+  className?: string
+}) {
+  const { t } = useTranslation()
+  const reduceMotion = useReducedMotion()
+
+  return (
+    <Link
+      to='/dashboard/$section'
+      params={{ section: DASHBOARD_DEFAULT_SECTION }}
+      onClick={props.onClick}
+      viewTransition={reduceMotion ? false : CONSOLE_TRANSITION}
+      className={buttonVariants({
+        size: 'sm',
+        variant: 'secondary',
+        className: cn(
+          'gateway-console-entry h-8 gap-1.5 px-3 font-semibold',
+          props.className
+        ),
+      })}
+    >
+      {t('Open console')}
+      <HugeiconsIcon
+        icon={ArrowRight01Icon}
+        className='gateway-console-entry-arrow size-4'
+        aria-hidden='true'
+      />
+    </Link>
+  )
 }
 
 export function PublicHeader(props: PublicHeaderProps) {
@@ -100,6 +143,16 @@ export function PublicHeader(props: PublicHeaderProps) {
     props.signInLabel ?? (branded ? t('Sign in / Register') : t('Sign in'))
   const links =
     props.sectionLinks ?? (dynamicLinks.length > 0 ? dynamicLinks : navLinks)
+  const consoleLink = branded
+    ? links.find(
+        (link) =>
+          link.href === '/dashboard' &&
+          !link.disabled &&
+          !link.requiresAuth &&
+          !link.external &&
+          !link.reloadDocument
+      )
+    : undefined
 
   let logoContent: ReactNode = (
     <HeaderLogo
@@ -261,7 +314,19 @@ export function PublicHeader(props: PublicHeaderProps) {
             {/* Desktop nav */}
             <div className='hidden min-w-0 items-center gap-0.5 lg:flex'>
               {links.map((link) => {
-                if (link.external || link.href.startsWith('#')) {
+                if (link === consoleLink) {
+                  return (
+                    <ConsoleEntry
+                      key={link.href}
+                      onClick={(event) => handleNavLinkClick(event, link)}
+                    />
+                  )
+                }
+                if (
+                  link.external ||
+                  link.reloadDocument ||
+                  link.href.startsWith('#')
+                ) {
                   return (
                     <a
                       key={`${link.title}:${link.href}`}
@@ -389,17 +454,30 @@ export function PublicHeader(props: PublicHeaderProps) {
         <div className='flex h-full flex-col justify-between overflow-y-auto px-8 pt-20 pb-10'>
           <nav className='flex flex-col gap-1'>
             {links.map((link, i) => {
+              const transitionStyle = {
+                transitionDelay: mobileOpen ? `${100 + i * 50}ms` : '0ms',
+              }
+              if (link === consoleLink) {
+                return (
+                  <ConsoleEntry
+                    key={link.href}
+                    onClick={(event) => handleNavLinkClick(event, link, true)}
+                    className='mt-2 h-11 justify-between px-3 text-sm'
+                  />
+                )
+              }
               const linkClassName = cn(
-                'text-muted-foreground hover:text-foreground flex items-center gap-3 py-3 text-base font-medium tracking-tight transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]',
+                'text-muted-foreground hover:text-foreground aria-[current=page]:bg-secondary aria-[current=page]:text-secondary-foreground flex items-center gap-3 rounded-lg px-3 py-3 text-base font-medium tracking-tight transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]',
                 mobileOpen
                   ? 'translate-y-0 opacity-100'
                   : 'translate-y-4 opacity-0',
                 link.disabled && 'pointer-events-none opacity-50'
               )
-              const transitionStyle = {
-                transitionDelay: mobileOpen ? `${100 + i * 50}ms` : '0ms',
-              }
-              if (link.external || link.href.startsWith('#')) {
+              if (
+                link.external ||
+                link.reloadDocument ||
+                link.href.startsWith('#')
+              ) {
                 return (
                   <a
                     key={`${link.title}:${link.href}`}
@@ -441,7 +519,7 @@ export function PublicHeader(props: PublicHeaderProps) {
             )}
             style={{ transitionDelay: mobileOpen ? '250ms' : '0ms' }}
           >
-            {showAuthButtons && (
+            {showAuthButtons && (!isAuthenticated || !consoleLink) && (
               <Link
                 to={isAuthenticated ? '/dashboard' : '/sign-in'}
                 onClick={() => setMobileOpen(false)}

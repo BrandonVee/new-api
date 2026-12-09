@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { StatusBadge } from '@/components/status-badge'
 import { Checkbox } from '@/components/ui/checkbox'
 import { useMediaQuery } from '@/hooks'
+import { useStatus } from '@/hooks/use-status'
 import { toIntlLocale } from '@/i18n/languages'
 import { getUserGroups } from '@/lib/api'
 import { getCurrencyDisplay } from '@/lib/currency'
@@ -51,6 +52,8 @@ function useGroupRatios(): Record<string, number | string> {
 
 export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
   const { t, i18n } = useTranslation()
+  const { status } = useStatus()
+  const membershipEnabled = status?.membership_levels_enabled === true
   useSystemConfigStore((state) => state.config.currency)
   const { meta: currency } = getCurrencyDisplay()
   const quotaUnit = currency.kind === 'tokens' ? t('Tokens') : currency.symbol
@@ -58,8 +61,8 @@ export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
   const shouldReduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const justNowLabel = t('Just now')
-  return useMemo<ColumnDef<ApiKey>[]>(
-    () => [
+  return useMemo<ColumnDef<ApiKey>[]>(() => {
+    const columns: ColumnDef<ApiKey>[] = [
       {
         id: 'select',
         header: ({ table }) => (
@@ -214,7 +217,21 @@ export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
         cell: ({ row }) => <DataTableRowActions row={row} />,
         meta: { pinned: 'right' as const },
       },
-    ],
-    [t, quotaUnit, now, groupRatios, shouldReduceMotion, locale, justNowLabel]
-  )
+    ]
+    return membershipEnabled
+      ? columns.filter(
+          (column) =>
+            !('accessorKey' in column && column.accessorKey === 'group')
+        )
+      : columns
+  }, [
+    t,
+    quotaUnit,
+    now,
+    groupRatios,
+    shouldReduceMotion,
+    locale,
+    justNowLabel,
+    membershipEnabled,
+  ])
 }

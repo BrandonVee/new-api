@@ -3,6 +3,8 @@ package ratio_setting
 import (
 	"encoding/json"
 	"errors"
+	"math"
+	"sync/atomic"
 
 	"github.com/BrandonVee/ai-gateway/common"
 	"github.com/BrandonVee/ai-gateway/setting/config"
@@ -34,6 +36,29 @@ type GroupRatioSetting struct {
 }
 
 var groupRatioSetting GroupRatioSetting
+
+const DefaultMembershipLevel = "default"
+
+var membershipLevelsEnabled atomic.Bool
+
+func MembershipLevelsEnabled() bool {
+	return membershipLevelsEnabled.Load()
+}
+
+func SetMembershipLevelsEnabled(enabled bool) {
+	membershipLevelsEnabled.Store(enabled)
+}
+
+// ResolveMembershipLevel uses the stored account group as a stable level ID
+// so existing assignments and subscription references need no schema rewrite.
+func ResolveMembershipLevel(accountGroup string) (string, float64, bool) {
+	if accountGroup == "" {
+		accountGroup = DefaultMembershipLevel
+	}
+	ratio, ok := groupRatioMap.Get(accountGroup)
+	return accountGroup, ratio, ok && accountGroup != "auto" && accountGroup != "all" &&
+		ratio >= 0 && !math.IsNaN(ratio) && !math.IsInf(ratio, 0)
+}
 
 func init() {
 	groupSpecialUsableGroup := types.NewRWMap[string, map[string]string]()

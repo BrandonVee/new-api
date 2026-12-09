@@ -50,7 +50,8 @@ func Distribute() func(c *gin.Context) {
 			return
 		}
 		_, pinned, _ := constraints.ResolvedPin()
-		if !pinned {
+		_, membership := common.GetContextKeyType[float64](c, constant.ContextKeyMembershipRatio)
+		if !pinned || (membership && modelRequest.Model != "") {
 			// Select a channel for the user
 			// check token model mapping
 			modelLimitEnable := common.GetContextKeyBool(c, constant.ContextKeyTokenModelLimitEnabled)

@@ -186,7 +186,9 @@ export async function resetUserTwoFA(
 /**
  * Get all available groups
  */
-export async function getGroups(): Promise<ApiResponse<string[]>> {
+export async function getGroups(): Promise<
+  ApiResponse<string[]> & { membership_level_names?: Record<string, string> }
+> {
   const res = await api.get('/api/group/')
   return res.data
 }

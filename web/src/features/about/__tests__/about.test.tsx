@@ -86,7 +86,7 @@ test('about links to usage guidelines without exposing maintainer details or lic
   await renderAbout()
 
   expect(
-    await screen.findByRole('heading', { name: 'Ai-gateway' })
+    await screen.findByRole('heading', { name: 'Kaiming Energy' })
   ).toBeVisible()
   expect(screen.queryByText(/Brandon|Maintained by/)).not.toBeInTheDocument()
   expect(
@@ -149,6 +149,6 @@ test('administrator-supplied about content remains available', async () => {
   ).toBeVisible()
   expect(screen.getByText('Managed by our own team.')).toBeVisible()
   expect(
-    screen.queryByRole('heading', { name: 'Ai-gateway' })
+    screen.queryByRole('heading', { name: 'Kaiming Energy' })
   ).not.toBeInTheDocument()
 })

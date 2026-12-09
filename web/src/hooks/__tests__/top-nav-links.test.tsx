@@ -17,39 +17,43 @@ afterEach(() => {
 })
 
 test.each([
-  { configured: undefined, href: '/', external: false },
-  { configured: '', href: '/', external: false },
-  { configured: '/', href: '/', external: false },
-  { configured: 'https://docs.newapi.pro', href: '/', external: false },
-  {
-    configured: 'https://docs.newapi.pro/getting-started/',
-    href: '/',
-    external: false,
-  },
-  { configured: 'https://docs.newapi.ai/', href: '/', external: false },
+  { configured: undefined, href: undefined },
+  { configured: '', href: undefined },
+  { configured: '/', href: undefined },
+  { configured: 'https://docs.newapi.pro', href: undefined },
+  { configured: 'https://docs.newapi.pro/getting-started/', href: undefined },
+  { configured: 'https://docs.newapi.ai/', href: undefined },
   { configured: '/help', href: '/help', external: false },
   {
     configured: 'https://help.gateway.example',
     href: 'https://help.gateway.example',
     external: true,
   },
-])('resolves documentation configured as $configured to $href', (fixture) => {
-  localStorage.clear()
-  client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  client.setQueryData(['status'], { docs_link: fixture.configured })
+])(
+  'exposes a documentation destination only when $configured resolves to a URL',
+  (fixture) => {
+    localStorage.clear()
+    client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    client.setQueryData(['status'], { docs_link: fixture.configured })
 
-  const result = renderHook(useTopNavLinks, {
-    wrapper: (props: { children: ReactNode }) => (
-      <QueryClientProvider client={client}>
-        {props.children}
-      </QueryClientProvider>
-    ),
-  })
+    const result = renderHook(useTopNavLinks, {
+      wrapper: (props: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>
+          {props.children}
+        </QueryClientProvider>
+      ),
+    })
 
-  expect(
-    result.result.current.find((link) => link.title === 'Docs')
-  ).toMatchObject({
-    href: fixture.href,
-    external: fixture.external,
-  })
-})
+    const docs = result.result.current.find((link) => link.title === 'Docs')
+    if (!fixture.href) {
+      expect(docs).toBeUndefined()
+      return
+    }
+
+    expect(docs).toMatchObject({
+      href: fixture.href,
+      external: 'external' in fixture && fixture.external,
+      reloadDocument: true,
+    })
+  }
+)

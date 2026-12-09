@@ -36,7 +36,8 @@ export function ServiceOfferings() {
   const pricing = getModuleAccessFromStatus(status, 'pricing')
   const canViewPricing =
     !!status && pricing.enabled && (!pricing.requireAuth || !!userId)
-  const { usableGroup, groupRatio } = usePricingData(canViewPricing)
+  const { usableGroup, groupRatio, membershipEnabled } =
+    usePricingData(canViewPricing)
   const groups = canViewPricing
     ? Object.keys(usableGroup).filter(
         (group) => !EXCLUDED_GROUPS.includes(group)
@@ -97,10 +98,14 @@ export function ServiceOfferings() {
                   <Link
                     key={group}
                     to='/pricing'
-                    search={{ group }}
+                    search={membershipEnabled ? {} : { group }}
                     className='service-group'
                   >
-                    <span className='service-tag'>{t('Pricing groups')}</span>
+                    <span className='service-tag'>
+                      {membershipEnabled
+                        ? t('Membership level')
+                        : t('Pricing groups')}
+                    </span>
                     <strong>{label ? t(label) : group}</strong>
                     {Number.isFinite(ratio) && (
                       <span className='service-ratio'>

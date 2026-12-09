@@ -45,6 +45,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { Textarea } from '@/components/ui/textarea'
+import { useStatus } from '@/hooks/use-status'
 import {
   ADMIN_PERMISSION_ACTIONS,
   ADMIN_PERMISSION_RESOURCES,
@@ -96,6 +97,8 @@ export function UsersMutateDrawer({
   const isUpdate = !!currentRow
   const { triggerRefresh, requestVerification } = useUsers()
   const currentUser = useAuthStore((s) => s.auth.user)
+  const { status } = useStatus()
+  const membershipEnabled = status?.membership_levels_enabled === true
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [quotaDialogOpen, setQuotaDialogOpen] = useState(false)
   // Matrix as loaded from the server; an unchanged matrix is not resubmitted so
@@ -110,6 +113,7 @@ export function UsersMutateDrawer({
   })
 
   const groups = groupsData?.data || []
+  const levelNames = groupsData?.membership_level_names
 
   // Permission catalog is owned by the backend; fetched once and reused.
   const { data: permissionCatalog = EMPTY_PERMISSION_CATALOG } = useQuery({
@@ -166,7 +170,7 @@ export function UsersMutateDrawer({
     setIsSubmitting(true)
     try {
       const payload = transformFormDataToPayload(
-        data,
+        isUpdate || membershipEnabled ? data : { ...data, group: undefined },
         currentRow?.id,
         permissionCatalog
       )
@@ -392,34 +396,59 @@ export function UsersMutateDrawer({
                 />
               </SideDrawerSection>
 
-              {/* Group & Quota Settings (Update only) */}
-              {isUpdate && (
+              {(isUpdate || membershipEnabled) && (
                 <SideDrawerSection>
-                  <h3 className='text-sm font-medium'>{t('Group & Quota')}</h3>
-
                   <FormField
                     control={form.control}
                     name='group'
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>{t('Group')}</FormLabel>
+                        <FormLabel>
+                          {membershipEnabled
+                            ? t('Assigned membership level')
+                            : t('Group')}
+                        </FormLabel>
                         <FormControl>
                           <Combobox
                             options={groups.map((group) => ({
                               value: group,
-                              label: group,
+                              label: membershipEnabled
+                                ? t(levelNames?.[group] ?? group)
+                                : group,
                             }))}
                             onValueChange={field.onChange}
                             value={field.value}
                             className='w-full'
-                            placeholder={t('Select a group')}
+                            placeholder={
+                              membershipEnabled
+                                ? t('Membership level')
+                                : t('Select a group')
+                            }
                           />
                         </FormControl>
+                        {membershipEnabled &&
+                          currentRow?.effective_membership_level &&
+                          currentRow.effective_membership_level !==
+                            currentRow.group && (
+                            <FormDescription>
+                              {t('Current effective level is {{level}}.', {
+                                level: t(
+                                  levelNames?.[
+                                    currentRow.effective_membership_level
+                                  ] ?? currentRow.effective_membership_level
+                                ),
+                              })}
+                            </FormDescription>
+                          )}
                         <FormMessage />
                       </FormItem>
                     )}
                   />
+                </SideDrawerSection>
+              )}
 
+              {isUpdate && (
+                <SideDrawerSection>
                   <FormField
                     control={form.control}
                     name='quota_dollars'

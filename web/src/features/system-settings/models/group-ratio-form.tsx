@@ -48,6 +48,7 @@ import {
 } from './group-ratio-visual-editor'
 
 type GroupFormValues = {
+  MembershipSpendThresholds?: string
   GroupRatio: string
   TopupGroupRatio: string
   UserUsableGroups: string
@@ -62,18 +63,25 @@ type GroupRatioFormProps = {
   form: UseFormReturn<GroupFormValues>
   onSave: (values: GroupFormValues) => Promise<void>
   isSaving: boolean
+  membershipEnabled?: boolean
+  onMembershipEnabledChange?: (enabled: boolean) => void
 }
 
 export const GroupRatioForm = memo(function GroupRatioForm({
   form,
   onSave,
   isSaving,
+  membershipEnabled,
+  onMembershipEnabledChange,
 }: GroupRatioFormProps) {
   const { t } = useTranslation()
   const values = useWatch({ control: form.control })
   const [editMode, setEditMode] = useState<'visual' | 'json'>('visual')
   const [guideOpen, setGuideOpen] = useState(false)
   const [section, setSection] = useState<GroupSettingsSection>('pricing')
+  const saveLabel = membershipEnabled
+    ? t('Save membership levels')
+    : t('Save group settings')
 
   const handleFieldChange = useCallback(
     (field: keyof GroupFormValues, value: string) => {
@@ -91,40 +99,62 @@ export const GroupRatioForm = memo(function GroupRatioForm({
 
   return (
     <div className='space-y-6'>
-      <div className='flex flex-wrap items-center justify-between gap-3'>
-        <p className='text-muted-foreground text-sm'>
-          {editMode === 'visual'
-            ? t(
-                'Manage pricing, visibility and automatic routing for your groups.'
-              )
-            : t(
-                'Edit group settings as JSON. Changes are shared with the visual editor.'
+      {onMembershipEnabledChange && (
+        <SettingsSwitchItem>
+          <SettingsSwitchContent>
+            <p className='text-sm font-medium'>
+              {t('Enable membership levels')}
+            </p>
+            <p className='text-muted-foreground text-xs'>
+              {t(
+                'Every API key uses the account level for model access and pricing.'
               )}
-        </p>
-        <div className='flex shrink-0 gap-2'>
-          <Button
-            variant='outline'
-            size='sm'
-            onClick={() => setGuideOpen(true)}
-          >
-            <HelpCircle className='mr-2 h-4 w-4' />
-            {t('Usage guide')}
-          </Button>
-          <Button variant='outline' size='sm' onClick={toggleEditMode}>
-            {editMode === 'visual' ? (
-              <>
-                <Code2 className='mr-2 h-4 w-4' />
-                {t('Switch to JSON')}
-              </>
-            ) : (
-              <>
-                <Eye className='mr-2 h-4 w-4' />
-                {t('Switch to Visual')}
-              </>
-            )}
-          </Button>
+            </p>
+          </SettingsSwitchContent>
+          <Switch
+            aria-label={t('Enable membership levels')}
+            checked={membershipEnabled ?? false}
+            disabled={isSaving || form.formState.isDirty}
+            onCheckedChange={onMembershipEnabledChange}
+          />
+        </SettingsSwitchItem>
+      )}
+      {!membershipEnabled && (
+        <div className='flex flex-wrap items-center justify-between gap-3'>
+          <p className='text-muted-foreground text-sm'>
+            {editMode === 'visual'
+              ? t(
+                  'Manage pricing, visibility and automatic routing for your groups.'
+                )
+              : t(
+                  'Edit group settings as JSON. Changes are shared with the visual editor.'
+                )}
+          </p>
+          <div className='flex shrink-0 gap-2'>
+            <Button
+              variant='outline'
+              size='sm'
+              onClick={() => setGuideOpen(true)}
+            >
+              <HelpCircle className='mr-2 h-4 w-4' />
+              {t('Usage guide')}
+            </Button>
+            <Button variant='outline' size='sm' onClick={toggleEditMode}>
+              {editMode === 'visual' ? (
+                <>
+                  <Code2 className='mr-2 h-4 w-4' />
+                  {t('Switch to JSON')}
+                </>
+              ) : (
+                <>
+                  <Eye className='mr-2 h-4 w-4' />
+                  {t('Switch to Visual')}
+                </>
+              )}
+            </Button>
+          </div>
         </div>
-      </div>
+      )}
 
       <GroupPricingGuide open={guideOpen} onOpenChange={setGuideOpen} />
 
@@ -142,11 +172,13 @@ export const GroupRatioForm = memo(function GroupRatioForm({
             })}
             disabled={isSaving}
           >
-            {isSaving ? t('Saving...') : t('Save group settings')}
+            {isSaving ? t('Saving...') : saveLabel}
           </Button>
         </SettingsPageActionsPortal>
-        {editMode === 'visual' ? (
+        {membershipEnabled || editMode === 'visual' ? (
           <GroupRatioVisualEditor
+            membershipEnabled={membershipEnabled}
+            membershipSpendThresholds={values.MembershipSpendThresholds}
             section={section}
             onSectionChange={setSection}
             groupRatio={values.GroupRatio ?? ''}

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 
 import { PublicLayout } from '@/components/layout/components/public-layout'
 import { PageTransition } from '@/components/page-transition'
+import { Badge } from '@/components/ui/badge'
 
 import '@/styles/home-model-market.css'
 
@@ -36,6 +37,8 @@ export function Pricing() {
     isLoading,
     priceRate,
     usdExchangeRate,
+    membershipEnabled,
+    membershipLevel,
   } = usePricingData()
 
   const {
@@ -65,7 +68,7 @@ export function Pricing() {
     availableTags,
     clearFilters,
     clearSearch,
-  } = useFilters(models || [])
+  } = useFilters(models, membershipEnabled)
 
   const handleModelClick = useCallback((modelName: string) => {
     setSelectedModelName(modelName)
@@ -83,10 +86,12 @@ export function Pricing() {
 
   const availableGroups = useMemo(
     () =>
-      Object.keys(usableGroup || {}).filter(
-        (g) => !EXCLUDED_GROUPS.includes(g)
-      ),
-    [usableGroup]
+      membershipEnabled
+        ? []
+        : Object.keys(usableGroup || {}).filter(
+            (g) => !EXCLUDED_GROUPS.includes(g)
+          ),
+    [membershipEnabled, usableGroup]
   )
 
   const handleClearAll = useCallback(() => {
@@ -170,6 +175,11 @@ export function Pricing() {
             <h1 className='text-3xl leading-tight font-bold sm:text-4xl'>
               {t('Model Square')}
             </h1>
+            {membershipLevel && (
+              <Badge variant='secondary' className='mt-3'>
+                {t('Membership level')} · {t(membershipLevel.name)}
+              </Badge>
+            )}
           </header>
 
           <div className='gateway-market-layout'>

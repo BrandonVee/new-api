@@ -1,8 +1,8 @@
 import { VChart } from '@visactor/react-vchart'
-import { BarChart3, Trophy } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { useChartTheme } from '@/lib/use-chart-theme'
 import { VCHART_OPTION } from '@/lib/vchart'
 
@@ -25,11 +25,6 @@ type ModelsSectionProps = {
   period: RankingPeriod
 }
 
-/**
- * Combined "Top Models" card: a stacked bar chart showing token usage by
- * model over time, paired below with a two-column LLM Leaderboard. The
- * chart anchors the eye while the leaderboard provides the detailed key.
- */
 export function ModelsSection(props: ModelsSectionProps) {
   const { t } = useTranslation()
   const { resolvedTheme, themeReady } = useChartTheme()
@@ -146,69 +141,62 @@ export function ModelsSection(props: ModelsSectionProps) {
   }, [chartGridColor, chartTextColor, orderedPoints, t])
 
   return (
-    <section className='bg-card overflow-hidden rounded-lg border'>
-      {/* Chart block ----------------------------------------------------- */}
-      <header className='flex items-start justify-between gap-4 px-5 py-4'>
-        <div className='min-w-0 flex-1'>
-          <h2 className='text-foreground inline-flex items-center gap-2 text-base font-semibold'>
-            <BarChart3 className='text-primary size-4' />
-            {t('Top Models')}
-          </h2>
-          <p className='text-muted-foreground mt-1 text-sm'>
-            {t(PERIOD_DESCRIPTIONS[props.period])}
-          </p>
-        </div>
-        <div className='shrink-0 text-right'>
-          <div className='text-foreground font-mono text-2xl font-semibold tabular-nums'>
-            {formatTokens(totalTokens)}
-          </div>
-          <div className='text-muted-foreground/80 text-[10px] font-medium tracking-widest uppercase'>
-            {t('tokens')}
-          </div>
-        </div>
-      </header>
-
-      <div className='px-5 pb-5'>
-        <div className='h-60 sm:h-72'>
-          {themeReady && spec ? (
-            <VChart
-              key={`models-history-${resolvedTheme}-${props.period}`}
-              spec={{
-                ...spec,
-                theme: resolvedTheme === 'dark' ? 'dark' : 'light',
-                background: 'transparent',
-              }}
-              option={VCHART_OPTION}
-            />
-          ) : (
-            <div className='text-muted-foreground/80 flex h-full items-center justify-center text-xs'>
-              {t('No history data available')}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Leaderboard block ----------------------------------------------- */}
-      <div className='border-t'>
-        <header className='px-5 pt-4 pb-2'>
-          <h3 className='text-foreground inline-flex items-center gap-2 text-sm font-semibold'>
-            <Trophy className='size-3.5 text-amber-500' />
+    <>
+      <Card className='border-border gap-0 rounded-2xl border py-0 shadow-xs ring-0'>
+        <CardHeader className='border-border border-b px-4 py-4 sm:px-6'>
+          <h2 className='text-lg font-semibold tracking-tight'>
             {t('LLM Leaderboard')}
-          </h3>
-          <p className='text-muted-foreground/80 mt-0.5 text-xs'>
-            {t('Compare the most popular models on the platform')}
-          </p>
-        </header>
-        {props.rows.length === 0 ? (
-          <div className='text-muted-foreground/80 px-5 py-8 text-center text-sm'>
-            {t('No models match the selected filters')}
-          </div>
-        ) : (
-          <div className='px-5 pt-1 pb-4'>
+          </h2>
+        </CardHeader>
+        <CardContent className='px-4 py-1 sm:px-6'>
+          {props.rows.length > 0 ? (
             <ModelLeaderboard rows={props.rows} />
+          ) : (
+            <p className='text-muted-foreground py-8 text-center text-sm'>
+              {t('No models match the selected filters')}
+            </p>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card className='border-border rounded-2xl border py-4 shadow-xs ring-0 sm:py-5'>
+        <CardHeader className='flex flex-wrap items-start justify-between gap-x-5 gap-y-3 sm:px-6'>
+          <div>
+            <h2 className='text-lg font-semibold tracking-tight'>
+              {t('Top Models')}
+            </h2>
+            <p className='text-muted-foreground mt-0.5 text-sm'>
+              {t(PERIOD_DESCRIPTIONS[props.period])}
+            </p>
           </div>
-        )}
-      </div>
-    </section>
+          <div className='text-primary flex items-baseline gap-1.5 font-serif text-2xl leading-tight font-semibold tabular-nums sm:text-3xl'>
+            {formatTokens(totalTokens)}
+            <span className='text-muted-foreground font-sans text-xs font-normal'>
+              {t('tokens')}
+            </span>
+          </div>
+        </CardHeader>
+
+        <CardContent className='sm:px-6'>
+          <div className='bg-muted/35 border-border/60 h-60 rounded-xl border p-2 sm:h-72 sm:p-3'>
+            {themeReady && spec ? (
+              <VChart
+                key={`models-history-${resolvedTheme}-${props.period}`}
+                spec={{
+                  ...spec,
+                  theme: resolvedTheme === 'dark' ? 'dark' : 'light',
+                  background: 'transparent',
+                }}
+                option={VCHART_OPTION}
+              />
+            ) : (
+              <div className='text-muted-foreground flex h-full items-center justify-center px-2 text-center text-xs'>
+                {t('No history data available')}
+              </div>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+    </>
   )
 }

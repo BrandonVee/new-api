@@ -6,6 +6,7 @@ import (
 
 	"github.com/BrandonVee/ai-gateway/common"
 	"github.com/BrandonVee/ai-gateway/logger"
+	"github.com/BrandonVee/ai-gateway/model"
 	relaycommon "github.com/BrandonVee/ai-gateway/relay/common"
 	"github.com/BrandonVee/ai-gateway/relaykit/types"
 	"github.com/gin-gonic/gin"
@@ -15,6 +16,14 @@ const (
 	BillingSourceWallet       = "wallet"
 	BillingSourceSubscription = "subscription"
 )
+
+func SettleUsageBilling(ctx *gin.Context, info *relaycommon.RelayInfo, quota int) error {
+	if err := SettleBilling(ctx, info, quota); err != nil {
+		return err
+	}
+	model.RecordSettledMembershipSpend(ctx.Request.Context(), info.UserId, quota)
+	return nil
+}
 
 // PreConsumeBilling 根据用户计费偏好创建 BillingSession 并执行预扣费。
 // 会话存储在 relayInfo.Billing 上，供后续 Settle / Refund 使用。

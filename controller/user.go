@@ -19,6 +19,7 @@ import (
 	"github.com/BrandonVee/ai-gateway/service/authz"
 	"github.com/BrandonVee/ai-gateway/setting"
 	"github.com/BrandonVee/ai-gateway/setting/operation_setting"
+	"github.com/BrandonVee/ai-gateway/setting/ratio_setting"
 
 	"github.com/BrandonVee/ai-gateway/constant"
 
@@ -345,6 +346,7 @@ func GetAllUsers(c *gin.Context) {
 	}
 
 	pageInfo.SetTotal(int(total))
+	setEffectiveMembershipLevels(users)
 	pageInfo.SetItems(users)
 
 	common.ApiSuccess(c, pageInfo)
@@ -375,6 +377,7 @@ func SearchUsers(c *gin.Context) {
 	}
 
 	pageInfo.SetTotal(int(total))
+	setEffectiveMembershipLevels(users)
 	pageInfo.SetItems(users)
 	common.ApiSuccess(c, pageInfo)
 	return
@@ -382,6 +385,15 @@ func SearchUsers(c *gin.Context) {
 
 func canManageTargetRole(myRole int, targetRole int) bool {
 	return myRole == common.RoleRootUser || myRole > targetRole
+}
+
+func setEffectiveMembershipLevels(users []*model.User) {
+	if !ratio_setting.MembershipLevelsEnabled() {
+		return
+	}
+	for _, user := range users {
+		user.EffectiveMembership = ratio_setting.EarnedMembershipLevel(user.Group, user.MembershipSpendQuota)
+	}
 }
 
 func GetUser(c *gin.Context) {
@@ -473,6 +485,9 @@ func GetSelf(c *gin.Context) {
 		return
 	}
 	responseData := buildSelfUserData(user)
+	if ratio_setting.MembershipLevelsEnabled() {
+		responseData["effective_membership_level"] = ratio_setting.EarnedMembershipLevel(user.Group, user.MembershipSpendQuota)
+	}
 	// The authenticated role is loaded from GetUserCache. It should equal the
 	// row role, but use it for capabilities so GetSelf and login/refresh remain
 	// consistent with the authorization decision made for this request.
@@ -624,6 +639,19 @@ func GetUserModels(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	if ratio_setting.MembershipLevelsEnabled() {
+		level, _, configured, err := model.GetEffectiveMembershipLevel(id, user.Group)
+		if err != nil {
+			common.ApiError(c, err)
+			return
+		}
+		models := []string{}
+		if configured {
+			models = service.GetGroupsEnabledModels([]string{level})
+		}
+		common.ApiSuccess(c, models)
+		return
+	}
 	groups := service.GetUserUsableGroups(user.Group)
 	group := c.Query("group")
 	var groupsToQuery []string
@@ -683,6 +711,13 @@ func UpdateUser(c *gin.Context) {
 	auditParams := map[string]any{
 		"username": originUser.Username,
 		"id":       updatedUser.Id,
+	}
+	if ratio_setting.MembershipLevelsEnabled() && updatedUser.Group != "" && updatedUser.Group != originUser.Group {
+		if _, _, ok := ratio_setting.ResolveMembershipLevel(updatedUser.Group); !ok {
+			common.ApiErrorT(c, "Invalid parameters")
+			return
+		}
+		auditParams["membership_level"] = updatedUser.Group
 	}
 	// Resetting a password or rewriting the admin permission matrix changes what
 	// the managed account can do or who can sign in to it.
@@ -1034,6 +1069,15 @@ func CreateUser(c *gin.Context) {
 		Password:    user.Password,
 		DisplayName: user.DisplayName,
 		Role:        user.Role, // 保持管理员设置的角色
+	}
+	if ratio_setting.MembershipLevelsEnabled() {
+		level, _, ok := ratio_setting.ResolveMembershipLevel(user.Group)
+		if !ok {
+			common.ApiErrorT(c, "Invalid parameters")
+			return
+		}
+		cleanUser.Group = level
+		auditParams["membership_level"] = level
 	}
 	authzTouched := false
 	if err := model.DB.Transaction(func(tx *gorm.DB) error {
