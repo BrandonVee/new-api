@@ -43,3 +43,21 @@ body:not([data-theme-preset]):has(.gateway-console) {
   --gateway-art-line: #795342;
   --gateway-brand: var(--foreground);
 }
+
+.membership-level-badge {
+  color: #fff3d1;
+  border-color: transparent;
+  background:
+    linear-gradient(114deg, #52301c, #241b1e 55%, #40304a) padding-box,
+    linear-gradient(116deg, #a76a3d, #f8d99a 32%, #87506b 74%, #a88ac6)
+      border-box;
+  box-shadow:
+    inset 0 1px 0 #fff0c433,
+    0 2px 6px #3e202633;
+}
+
+.membership-level-badge-icon {
+  color: #2e1b15;
+  background: linear-gradient(145deg, #fff2ca, #f0b66d 72%, #d68147);
+  box-shadow: inset 0 1px 0 #ffffff80;
+}

@@ -156,6 +156,49 @@ describe('console layout', () => {
     expect(fetchRelease).not.toHaveBeenCalled()
   })
 
+  it('shows the effective membership level in the top bar for a signed-in member', async () => {
+    useAuthStore.getState().auth.setUser({
+      id: 1,
+      username: 'preview',
+      role: 1,
+      group: 'default',
+    })
+    client.setQueryData(['status'], { membership_levels_enabled: true })
+    vi.mocked(api.get).mockImplementation(async (url) => {
+      if (url !== '/api/user/self/groups') {
+        return { data: { success: true, data: '' } }
+      }
+      return {
+        data: {
+          success: true,
+          data: { gold: { desc: 'Kaiming Gold Membership', ratio: 0.8 } },
+          membership_level: { id: 'gold', name: 'Kaiming Gold Membership' },
+        },
+      }
+    })
+
+    await renderConsole()
+
+    const badge = await within(screen.getByRole('banner')).findByTitle(
+      'Kaiming Gold Membership'
+    )
+    expect(badge).toHaveRole('status')
+    expect(within(badge).getByText('Kaiming Gold Membership')).toBeVisible()
+  })
+
+  it('keeps the membership badge out of the top bar when membership is disabled', async () => {
+    client.setQueryData(['status'], { membership_levels_enabled: false })
+
+    await renderConsole()
+
+    expect(
+      within(screen.getByRole('banner')).queryByText('Membership level')
+    ).not.toBeInTheDocument()
+    expect(vi.mocked(api.get).mock.calls.map(([url]) => url)).not.toContain(
+      '/api/user/self/groups'
+    )
+  })
+
   it.each([true, false])(
     'keeps pagination outside the content scroll area when fixedContent is %s',
     async (fixedContent) => {

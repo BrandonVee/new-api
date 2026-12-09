@@ -50,10 +50,18 @@ func GetUserGroups(c *gin.Context) {
 			return
 		}
 		if configured {
+			name := setting.GetMembershipLevelName(level)
 			usableGroups[level] = map[string]any{
 				"ratio": ratio,
-				"desc":  setting.GetMembershipLevelName(level),
+				"desc":  name,
 			}
+			c.JSON(http.StatusOK, gin.H{
+				"success":          true,
+				"message":          "",
+				"data":             usableGroups,
+				"membership_level": gin.H{"id": level, "name": name},
+			})
+			return
 		}
 		common.ApiSuccess(c, usableGroups)
 		return
