@@ -28,6 +28,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import zh from '@/i18n/locales/zh.json'
 import { api } from '@/lib/api'
 import { formatTimestampToDate } from '@/lib/format'
+import { STATUS_QUERY_KEY } from '@/lib/status-query'
 import { useAuthStore } from '@/stores/auth-store'
 import {
   DEFAULT_CURRENCY_CONFIG,
@@ -101,6 +102,19 @@ function QuotaTable(props: { remaining: number; used: number }) {
   )
 }
 
+function renderQuotaTable(remaining: number, used: number) {
+  const client = new QueryClient()
+  client.setQueryData(STATUS_QUERY_KEY, { membership_levels_enabled: false })
+  clients.push(client)
+  render(
+    <I18nextProvider i18n={i18n}>
+      <QueryClientProvider client={client}>
+        <QuotaTable remaining={remaining} used={used} />
+      </QueryClientProvider>
+    </I18nextProvider>
+  )
+}
+
 beforeEach(() => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   useSystemConfigStore
@@ -117,11 +131,7 @@ afterEach(() => {
 })
 
 it('shows balance above secondary usage text and opens quota details on click', async () => {
-  render(
-    <I18nextProvider i18n={i18n}>
-      <QuotaTable remaining={1900} used={1100} />
-    </I18nextProvider>
-  )
+  renderQuotaTable(1900, 1100)
   expect(
     screen.getByRole('columnheader', { name: 'Available Balance ($)' })
   ).toHaveAttribute('data-sortable', 'true')
@@ -160,11 +170,7 @@ it('shows balance above secondary usage text and opens quota details on click', 
 it.each([0, 500000])(
   'shows usage for a zero balance only when used quota is nonzero (used=%s)',
   async (used) => {
-    render(
-      <I18nextProvider i18n={i18n}>
-        <QuotaTable remaining={0} used={used} />
-      </I18nextProvider>
-    )
+    renderQuotaTable(0, used)
     if (used === 0) {
       expect(screen.getAllByRole('cell')[0]).toHaveTextContent(/^No Quota$/)
       expect(screen.queryByText('Used amount')).not.toBeInTheDocument()
@@ -184,11 +190,7 @@ it.each([0, 500000])(
 )
 
 it('preserves negative balances in details opened with the keyboard', async () => {
-  render(
-    <I18nextProvider i18n={i18n}>
-      <QuotaTable remaining={-500000} used={1000000} />
-    </I18nextProvider>
-  )
+  renderQuotaTable(-500000, 1000000)
   expect(screen.getByText('-1')).toHaveClass('text-destructive')
   expect(screen.getByText('2')).toBeInTheDocument()
   await userEvent.tab()
@@ -207,11 +209,7 @@ it('shows the custom symbol only in the column header', () => {
       customCurrencyExchangeRate: 1,
     },
   })
-  render(
-    <I18nextProvider i18n={i18n}>
-      <QuotaTable remaining={1900} used={1100} />
-    </I18nextProvider>
-  )
+  renderQuotaTable(1900, 1100)
   expect(
     screen.getByRole('columnheader', { name: 'Available Balance (🐱)' })
   ).toBeInTheDocument()
@@ -377,11 +375,7 @@ it('combines creation and last login into one column with full dates visible dir
 })
 
 it('updates the header unit and converted amounts together when currency settings change', () => {
-  render(
-    <I18nextProvider i18n={i18n}>
-      <QuotaTable remaining={500000} used={1000000} />
-    </I18nextProvider>
-  )
+  renderQuotaTable(500000, 1000000)
   act(() =>
     useSystemConfigStore.getState().setConfig({
       currency: {
@@ -409,11 +403,7 @@ it('labels raw quota mode as tokens without introducing a currency symbol', () =
   useSystemConfigStore.getState().setConfig({
     currency: { ...DEFAULT_CURRENCY_CONFIG, quotaDisplayType: 'TOKENS' },
   })
-  render(
-    <I18nextProvider i18n={i18n}>
-      <QuotaTable remaining={100} used={200} />
-    </I18nextProvider>
-  )
+  renderQuotaTable(100, 200)
   expect(
     screen.getByRole('columnheader', { name: 'Available Balance (Tokens)' })
   ).toBeInTheDocument()
