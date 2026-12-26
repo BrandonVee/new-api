@@ -1,17 +1,16 @@
 import i18next from 'i18next'
 import { useState, useCallback } from 'react'
-import { toast } from 'sonner'
 
 import {
-  createOfficialCheckout,
   isOfficialPayment,
   type OfficialCheckout,
 } from '@/features/payments/api'
+import { startOfficialCheckout } from '@/features/payments/official-checkout'
 import { handleServerError } from '@/lib/handle-server-error'
 import {
   closePaymentWindow,
-  navigatePaymentWindow,
   openPaymentWindow,
+  showPaymentPage,
 } from '@/lib/payment-window'
 
 import {
@@ -24,13 +23,12 @@ import {
   requestStripePayment,
   isApiSuccess,
 } from '../api'
-import {
-  isStripePayment,
-  isWaffoPayment,
-  isWaffoPancakePayment,
-  submitPaymentForm,
-} from '../lib'
-import type { AmountRequest, AmountResponse } from '../types'
+import { isStripePayment, isWaffoPayment, isWaffoPancakePayment } from '../lib'
+import type {
+  AmountRequest,
+  AmountResponse,
+  PaymentCheckoutType,
+} from '../types'
 
 // ============================================================================
 // Payment Hook
@@ -108,74 +106,47 @@ export function usePayment() {
 
   // Process payment
   const processPayment = useCallback(
-    async (topupAmount: number, paymentType: string) => {
-      const paymentWindow =
-        isOfficialPayment(paymentType) && paymentType !== 'alipay_official'
-          ? null
-          : openPaymentWindow()
-
+    async (
+      topupAmount: number,
+      paymentType: string,
+      checkoutType?: PaymentCheckoutType
+    ) => {
+      let paymentWindow: Window | null = null
       try {
         setProcessing(true)
-
+        const amount = Math.floor(topupAmount)
         if (isOfficialPayment(paymentType)) {
-          const checkout = await createOfficialCheckout({
-            amount: Math.floor(topupAmount),
-            payment_method: paymentType,
-          })
-          if (
-            checkout.checkout_type === 'redirect' &&
-            checkout.pay_url &&
-            !navigatePaymentWindow(paymentWindow, checkout.pay_url)
-          ) {
-            toast.error(i18next.t('Unable to open payment page'))
-          }
-          if (checkout.checkout_type !== 'redirect') {
-            closePaymentWindow(paymentWindow)
-          }
+          const checkout = await startOfficialCheckout(
+            { amount, payment_method: paymentType },
+            checkoutType
+          )
           setOfficialCheckout(checkout)
           return true
         }
 
-        const isStripe = isStripePayment(paymentType)
-        const amount = Math.floor(topupAmount)
-
-        const response = isStripe
-          ? await requestStripePayment({
-              amount,
-              payment_method: 'stripe',
-            })
-          : await requestPayment({
-              amount,
-              payment_method: paymentType,
-            })
-
-        if (!isApiSuccess(response)) {
+        paymentWindow = openPaymentWindow()
+        if (isStripePayment(paymentType)) {
+          const response = await requestStripePayment({
+            amount,
+            payment_method: 'stripe',
+          })
+          if (isApiSuccess(response) && response.data?.pay_link) {
+            return showPaymentPage(paymentWindow, response.data.pay_link)
+          }
           closePaymentWindow(paymentWindow)
           handleServerError(response, i18next.t('Payment request failed'))
           return false
         }
 
-        // Handle Stripe payment
-        const payLink = response.data?.pay_link
-        if (isStripe && typeof payLink === 'string' && payLink) {
-          if (!navigatePaymentWindow(paymentWindow, payLink)) {
-            toast.error(i18next.t('Unable to open payment page'))
-          }
-          toast.success(i18next.t('Redirecting to payment page...'))
-          return true
+        const response = await requestPayment({
+          amount,
+          payment_method: paymentType,
+        })
+        if (isApiSuccess(response) && response.url && response.data) {
+          return showPaymentPage(paymentWindow, response.url, response.data)
         }
-
-        // Handle non-Stripe payment
-        if (!isStripe && response.data) {
-          const url = (response as unknown as { url?: string }).url
-          if (url) {
-            submitPaymentForm(url, response.data, paymentWindow)
-            toast.success(i18next.t('Redirecting to payment page...'))
-            return true
-          }
-        }
-
         closePaymentWindow(paymentWindow)
+        handleServerError(response, i18next.t('Payment request failed'))
         return false
       } catch (error) {
         closePaymentWindow(paymentWindow)

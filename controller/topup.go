@@ -98,7 +98,7 @@ func GetTopUpInfo(c *gin.Context) {
 	}
 
 	officialSettings := operation_setting.GetOfficialPaymentSettings()
-	_, alipayWebErr := service.ResolveAlipayProduct(officialSettings, "", c.Request.UserAgent())
+	alipayProduct, alipayWebErr := service.ResolveAlipayProduct(officialSettings, "", c.Request.UserAgent())
 	alipayWebEnabled := officialSettings.AlipayEnabled && alipayWebErr == nil
 	enableOfficial := complianceConfirmed && (officialSettings.WeChatEnabled || alipayWebEnabled)
 	if complianceConfirmed {
@@ -106,7 +106,14 @@ func GetTopUpInfo(c *gin.Context) {
 			payMethods = append(payMethods, map[string]string{"name": "WeChat Pay (Official)", "type": service.OfficialWeChat, "color": "#07C160", "min_topup": strconv.Itoa(operation_setting.MinTopUp)})
 		}
 		if alipayWebEnabled {
-			payMethods = append(payMethods, map[string]string{"name": "Alipay (Official)", "type": service.OfficialAlipay, "color": "#1677FF", "min_topup": strconv.Itoa(operation_setting.MinTopUp)})
+			checkoutType := "qr"
+			if alipayProduct == service.AlipayPage || alipayProduct == service.AlipayWap {
+				checkoutType = "redirect"
+			}
+			payMethods = append(payMethods, map[string]string{
+				"name": "Alipay (Official)", "type": service.OfficialAlipay, "color": "#1677FF",
+				"min_topup": strconv.Itoa(operation_setting.MinTopUp), "checkout_type": checkoutType,
+			})
 		}
 	}
 	data := gin.H{

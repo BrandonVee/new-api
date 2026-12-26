@@ -39,7 +39,12 @@ afterEach(() => {
   client.clear()
 })
 
-function Fixture(props: { method: string; label: string; onPaid: () => void }) {
+function Fixture(props: {
+  method: string
+  label: string
+  checkoutType: 'qr' | 'redirect'
+  onPaid: () => void
+}) {
   const [open, setOpen] = useState(true)
   return (
     <QueryClientProvider client={client}>
@@ -48,7 +53,13 @@ function Fixture(props: { method: string; label: string; onPaid: () => void }) {
         onOpenChange={setOpen}
         plan={plan}
         enableOnlineTopUp
-        epayMethods={[{ type: props.method, name: props.label }]}
+        epayMethods={[
+          {
+            type: props.method,
+            name: props.label,
+            checkout_type: props.checkoutType,
+          },
+        ]}
         onPurchaseSuccess={props.onPaid}
       />
     </QueryClientProvider>
@@ -83,9 +94,17 @@ test.each([
     vi.spyOn(api, 'get').mockResolvedValue({
       data: { success: true, data: { status: 'pending' } },
     })
-    render(<Fixture method={method} label={label} onPaid={onPaid} />)
+    render(
+      <Fixture
+        method={method}
+        label={label}
+        checkoutType='qr'
+        onPaid={onPaid}
+      />
+    )
     await userEvent.click(await screen.findByRole('button', { name: 'Pay' }))
     expect(await screen.findByRole('dialog', { name: label })).toBeVisible()
+    expect(window.open).not.toHaveBeenCalled()
     expect(post).toHaveBeenCalledWith('/api/subscription/official/pay', {
       plan_id: 3,
       payment_method: method,
@@ -103,3 +122,52 @@ test.each([
     await waitFor(() => expect(onPaid).toHaveBeenCalledTimes(1))
   }
 )
+
+test('Alipay website checkout opens one tab and keeps a manual link while the subscription is pending', async () => {
+  const onPaid = vi.fn()
+  const payUrl =
+    'https://openapi.alipay.com/gateway.do?method=alipay.trade.page.pay&sign=test'
+  const tab = {
+    closed: false,
+    opener: window,
+    document: document.implementation.createHTMLDocument(),
+    location: { replace: vi.fn() },
+    close: vi.fn(),
+  }
+  vi.mocked(window.open).mockReturnValue(tab as unknown as Window)
+  vi.spyOn(api, 'post').mockResolvedValue({
+    data: {
+      success: true,
+      data: {
+        trade_no: 'GStestredirect',
+        method: 'alipay_official',
+        checkout_type: 'redirect',
+        pay_url: payUrl,
+        amount: '72.93',
+        currency: 'CNY',
+        expires_at: Math.floor(Date.now() / 1000) + 900,
+      },
+    },
+  })
+  vi.spyOn(api, 'get').mockResolvedValue({
+    data: { success: true, data: { status: 'pending' } },
+  })
+
+  render(
+    <Fixture
+      method='alipay_official'
+      label='Alipay (Official)'
+      checkoutType='redirect'
+      onPaid={onPaid}
+    />
+  )
+  await userEvent.click(await screen.findByRole('button', { name: 'Pay' }))
+
+  expect(
+    await screen.findByRole('link', { name: 'Open in new tab' })
+  ).toHaveAttribute('href', payUrl)
+  expect(window.open).toHaveBeenCalledTimes(1)
+  expect(tab.location.replace).toHaveBeenCalledWith(payUrl)
+  expect(tab.close).not.toHaveBeenCalled()
+  expect(onPaid).not.toHaveBeenCalled()
+})

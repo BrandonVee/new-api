@@ -309,7 +309,7 @@ func TestOfficialTopUpInfoOnlyListsEnabledGateways(t *testing.T) {
 	previousAddress, previousID, previousKey := operation_setting.PayAddress, operation_setting.EpayId, operation_setting.EpayKey
 	common.OptionMapRWMutex.Lock()
 	previousOptions := common.OptionMap
-	common.OptionMap = map[string]string{operation_setting.OfficialPaymentOptionKey: `{"wechat_enabled":true,"alipay_enabled":true}`}
+	common.OptionMap = make(map[string]string)
 	common.OptionMapRWMutex.Unlock()
 	t.Cleanup(func() {
 		operation_setting.PayMethods = previousMethods
@@ -320,11 +320,30 @@ func TestOfficialTopUpInfoOnlyListsEnabledGateways(t *testing.T) {
 	})
 	operation_setting.PayMethods = []map[string]string{{"name": "Unconfigured Epay", "type": "alipay"}}
 	operation_setting.PayAddress, operation_setting.EpayId, operation_setting.EpayKey = "", "", ""
-	for _, confirmed := range []bool{true, false} {
-		operation_setting.GetPaymentSetting().ComplianceConfirmed = confirmed
+	for _, tc := range []struct {
+		confirmed    bool
+		products     []string
+		userAgent    string
+		checkoutType string
+	}{
+		{true, nil, "", "qr"},
+		{true, []string{"page"}, "", "redirect"},
+		{true, []string{"face_to_face", "wap"}, "Desktop", "qr"},
+		{true, []string{"face_to_face", "wap"}, "Mobile", "redirect"},
+		{false, nil, "", ""},
+	} {
+		operation_setting.GetPaymentSetting().ComplianceConfirmed = tc.confirmed
+		settings, err := common.Marshal(operation_setting.OfficialPaymentSettings{
+			WeChatEnabled: true, AlipayEnabled: true, AlipayProducts: tc.products,
+		})
+		require.NoError(t, err)
+		common.OptionMapRWMutex.Lock()
+		common.OptionMap[operation_setting.OfficialPaymentOptionKey] = string(settings)
+		common.OptionMapRWMutex.Unlock()
 		recorder := httptest.NewRecorder()
 		c, _ := gin.CreateTestContext(recorder)
 		c.Request = httptest.NewRequest(http.MethodGet, "/api/user/topup/info", nil)
+		c.Request.Header.Set("User-Agent", tc.userAgent)
 		GetTopUpInfo(c)
 		var response struct {
 			Data struct {
@@ -333,14 +352,17 @@ func TestOfficialTopUpInfoOnlyListsEnabledGateways(t *testing.T) {
 			} `json:"data"`
 		}
 		require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &response))
-		assert.Equal(t, confirmed, response.Data.Enabled)
-		if !confirmed {
+		assert.Equal(t, tc.confirmed, response.Data.Enabled)
+		if !tc.confirmed {
 			assert.Empty(t, response.Data.Methods)
 			continue
 		}
 		var methods []string
 		for _, method := range response.Data.Methods {
 			methods = append(methods, method["type"])
+			if method["type"] == service.OfficialAlipay {
+				assert.Equal(t, tc.checkoutType, method["checkout_type"], "products=%v userAgent=%q", tc.products, tc.userAgent)
+			}
 		}
 		assert.Contains(t, methods, service.OfficialWeChat)
 		assert.Contains(t, methods, service.OfficialAlipay)

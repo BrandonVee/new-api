@@ -71,11 +71,15 @@ export interface CreemPaymentRequest {
 /**
  * Payment method configuration
  */
+export type PaymentCheckoutType = 'qr' | 'redirect'
+
 export interface PaymentMethod {
   /** Display name of payment method */
   name: string
   /** Payment method type identifier */
   type: string
+  /** Checkout surface used by official payment methods */
+  checkout_type?: PaymentCheckoutType
   /** Legacy optional color for UI display */
   color?: string
   /** Minimum topup amount for this payment method */

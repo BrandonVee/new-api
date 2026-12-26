@@ -1,78 +1,88 @@
-export interface PaymentWindowHandle {
-  name: string
-  window: Window | null
-}
+import i18next from 'i18next'
+import { toast } from 'sonner'
 
-function createPaymentWindowName(): string {
-  const suffix =
-    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-      ? crypto.randomUUID()
-      : `${Date.now()}-${Math.random().toString(36).slice(2)}`
+import { isHttpUrl } from './content-format'
 
-  return `ai-gateway-payment-${suffix}`
-}
-
-/**
- * Open a payment tab while the click event is still active. The checkout URL
- * is only available after an API request, so opening it later can be blocked
- * by the browser's popup protection.
- */
-export function openPaymentWindow(): PaymentWindowHandle {
-  const name = createPaymentWindowName()
-
-  if (typeof window === 'undefined') {
-    return { name, window: null }
-  }
-
+// Reserve a tab during the click, before the checkout request loses user activation.
+export function openPaymentWindow(): Window | null {
+  let tab: Window | null = null
   try {
-    const paymentWindow = window.open('', name)
-    if (paymentWindow) {
-      paymentWindow.opener = null
+    tab = window.open('', '_blank')
+    if (tab) {
+      tab.opener = null
+      tab.document.title = i18next.t('Loading...')
+      tab.document.body.textContent = tab.document.title
     }
-    return { name, window: paymentWindow }
+    return tab
   } catch {
-    return { name, window: null }
+    closePaymentWindow(tab)
+    return null
   }
+}
+
+export function closePaymentWindow(tab: Window | null): void {
+  if (tab && !tab.closed) tab.close()
 }
 
 export function navigatePaymentWindow(
-  paymentWindow: PaymentWindowHandle | null,
-  url: string
+  tab: Window | null,
+  url: string,
+  params?: Record<string, unknown>
 ): boolean {
-  if (!url) {
-    return false
-  }
-
-  if (paymentWindow?.window && !paymentWindow.window.closed) {
-    try {
-      paymentWindow.window.location.replace(url)
-      return true
-    } catch {
-      // Fall back to opening the URL directly below.
-    }
-  }
-
-  if (typeof window === 'undefined') {
-    return false
-  }
-
+  if (!tab || tab.closed || !isHttpUrl(url)) return false
   try {
-    return Boolean(window.open(url, '_blank', 'noopener,noreferrer'))
+    if (!params) {
+      tab.location.replace(url)
+      return true
+    }
+
+    // Submit from the reserved tab itself, including on Safari.
+    const doc = tab.document
+    const form = doc.createElement('form')
+    form.action = url
+    form.method = 'POST'
+    for (const [key, value] of Object.entries(params)) {
+      const input = doc.createElement('input')
+      input.type = 'hidden'
+      input.name = key
+      input.value = String(value)
+      form.appendChild(input)
+    }
+    doc.body.appendChild(form)
+    form.submit()
+    return true
   } catch {
+    closePaymentWindow(tab)
     return false
   }
 }
 
-export function closePaymentWindow(
-  paymentWindow: PaymentWindowHandle | null
-): void {
-  if (!paymentWindow?.window || paymentWindow.window.closed) {
-    return
+// A blocked tab still has a valid order. Let the user open it without ordering twice.
+export function showPaymentPage(
+  tab: Window | null,
+  url: string,
+  params?: Record<string, unknown>
+): boolean {
+  if (typeof url !== 'string' || !isHttpUrl(url)) {
+    closePaymentWindow(tab)
+    toast.error(i18next.t('Invalid payment redirect URL'))
+    return false
   }
-
-  try {
-    paymentWindow.window.close()
-  } catch {
-    // The browser can reject closing a tab that is no longer script-owned.
+  if (navigatePaymentWindow(tab, url, params)) {
+    toast.success(i18next.t('Payment page opened'))
+    return true
   }
+  toast.error(i18next.t('Unable to open payment page'), {
+    duration: Infinity,
+    closeButton: true,
+    action: {
+      label: i18next.t('Open in new tab'),
+      onClick: (event) => {
+        if (!navigatePaymentWindow(openPaymentWindow(), url, params)) {
+          event.preventDefault()
+        }
+      },
+    },
+  })
+  return true
 }

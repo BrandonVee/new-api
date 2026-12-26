@@ -1,11 +1,10 @@
 import i18next from 'i18next'
 import { useState, useCallback } from 'react'
-import { toast } from 'sonner'
 
 import { handleServerError } from '@/lib/handle-server-error'
 import {
   closePaymentWindow,
-  navigatePaymentWindow,
+  showPaymentPage,
   openPaymentWindow,
 } from '@/lib/payment-window'
 
@@ -27,11 +26,7 @@ export function useCreemPayment() {
       })
 
       if (isApiSuccess(response) && response.data?.checkout_url) {
-        if (!navigatePaymentWindow(paymentWindow, response.data.checkout_url)) {
-          toast.error(i18next.t('Unable to open payment page'))
-        }
-        toast.success(i18next.t('Redirecting to Creem checkout...'))
-        return true
+        return showPaymentPage(paymentWindow, response.data.checkout_url)
       }
 
       closePaymentWindow(paymentWindow)

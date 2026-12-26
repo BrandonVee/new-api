@@ -50,10 +50,15 @@ function parsePaymentMethods(
       const rawMinTopup = Number(item.min_topup)
       const normalizedMinTopup = Number.isFinite(rawMinTopup) ? rawMinTopup : 0
       const type = typeof item.type === 'string' ? item.type : ''
+      const checkoutType: PaymentMethod['checkout_type'] =
+        item.checkout_type === 'qr' || item.checkout_type === 'redirect'
+          ? item.checkout_type
+          : undefined
 
       return {
         name: typeof item.name === 'string' ? item.name : '',
         type,
+        checkout_type: checkoutType,
         color: typeof item.color === 'string' ? item.color : undefined,
         icon: typeof item.icon === 'string' ? item.icon : undefined,
         min_topup:

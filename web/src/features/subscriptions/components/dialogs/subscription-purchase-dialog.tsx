@@ -10,10 +10,10 @@ import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
 import { Separator } from '@/components/ui/separator'
 import {
-  createOfficialCheckout,
   isOfficialPayment,
   type OfficialCheckout,
 } from '@/features/payments/api'
+import { startOfficialCheckout } from '@/features/payments/official-checkout'
 import { PaymentQRDialog } from '@/features/payments/payment-qr-dialog'
 import { useStatus } from '@/hooks/use-status'
 import { useSystemConfig } from '@/hooks/use-system-config'
@@ -21,8 +21,8 @@ import { formatQuota } from '@/lib/format'
 import { handleServerError } from '@/lib/handle-server-error'
 import {
   closePaymentWindow,
-  navigatePaymentWindow,
   openPaymentWindow,
+  showPaymentPage,
 } from '@/lib/payment-window'
 import { DEFAULT_CURRENCY_CONFIG } from '@/stores/system-config-store'
 
@@ -39,6 +39,7 @@ import type { PlanRecord } from '../../types'
 interface PaymentMethod {
   type: string
   name?: string
+  checkout_type?: 'qr' | 'redirect'
 }
 
 interface Props {
@@ -101,66 +102,18 @@ export function SubscriptionPurchaseDialog(props: Props) {
     (props.purchaseLimit || 0) > 0 &&
     (props.purchaseCount || 0) >= (props.purchaseLimit || 0)
 
-  const handlePayStripe = async () => {
+  const handleHostedPayment = async (pay: typeof paySubscriptionStripe) => {
     const paymentWindow = openPaymentWindow()
     setPaying(true)
     try {
-      const res = await paySubscriptionStripe({ plan_id: plan.id })
-      if (res.message === 'success' && res.data?.pay_link) {
-        if (!navigatePaymentWindow(paymentWindow, res.data.pay_link)) {
-          toast.error(t('Unable to open payment page'))
-        }
-        toast.success(t('Payment page opened'))
-        props.onOpenChange(false)
-      } else {
+      const res = await pay({ plan_id: plan.id })
+      const url = res.data?.pay_link || res.data?.checkout_url
+      if (res.message !== 'success' || !url) {
         closePaymentWindow(paymentWindow)
         handleServerError(res, t('Payment request failed'))
+        return
       }
-    } catch (error) {
-      closePaymentWindow(paymentWindow)
-      handleServerError(error, t('Payment request failed'))
-    } finally {
-      setPaying(false)
-    }
-  }
-
-  const handlePayCreem = async () => {
-    const paymentWindow = openPaymentWindow()
-    setPaying(true)
-    try {
-      const res = await paySubscriptionCreem({ plan_id: plan.id })
-      if (res.message === 'success' && res.data?.checkout_url) {
-        if (!navigatePaymentWindow(paymentWindow, res.data.checkout_url)) {
-          toast.error(t('Unable to open payment page'))
-        }
-        toast.success(t('Payment page opened'))
-        props.onOpenChange(false)
-      } else {
-        closePaymentWindow(paymentWindow)
-        handleServerError(res, t('Payment request failed'))
-      }
-    } catch (error) {
-      closePaymentWindow(paymentWindow)
-      handleServerError(error, t('Payment request failed'))
-    } finally {
-      setPaying(false)
-    }
-  }
-
-  const handlePayWaffoPancake = async () => {
-    const paymentWindow = openPaymentWindow()
-    setPaying(true)
-    try {
-      const res = await paySubscriptionWaffoPancake({ plan_id: plan.id })
-      if (res.message === 'success' && res.data?.checkout_url) {
-        if (!navigatePaymentWindow(paymentWindow, res.data.checkout_url)) {
-          toast.error(t('Unable to open payment page'))
-        }
-        toast.success(t('Redirecting to payment page...'))
-      } else {
-        closePaymentWindow(paymentWindow)
-        handleServerError(res, t('Payment request failed'))
-      }
+      if (showPaymentPage(paymentWindow, url)) props.onOpenChange(false)
     } catch (error) {
       closePaymentWindow(paymentWindow)
       handleServerError(error, t('Payment request failed'))
@@ -174,56 +127,30 @@ export function SubscriptionPurchaseDialog(props: Props) {
       toast.error(t('Please select a payment method'))
       return
     }
-    const paymentWindow =
-      isOfficialPayment(selectedEpayMethod) &&
-      selectedEpayMethod !== 'alipay_official'
-        ? null
-        : openPaymentWindow()
+    let paymentWindow: Window | null = null
     setPaying(true)
     try {
       if (isOfficialPayment(selectedEpayMethod)) {
-        const checkout = await createOfficialCheckout({
-          plan_id: plan.id,
-          payment_method: selectedEpayMethod,
-        })
-        if (
-          checkout.checkout_type === 'redirect' &&
-          checkout.pay_url &&
-          !navigatePaymentWindow(paymentWindow, checkout.pay_url)
-        ) {
-          toast.error(t('Unable to open payment page'))
-        }
-        if (checkout.checkout_type !== 'redirect') {
-          closePaymentWindow(paymentWindow)
-        }
+        const method = props.epayMethods?.find(
+          (item) => item.type === selectedEpayMethod
+        )
+        const checkout = await startOfficialCheckout(
+          { plan_id: plan.id, payment_method: selectedEpayMethod },
+          method?.checkout_type
+        )
         setOfficialCheckout(checkout)
         props.onOpenChange(false)
         return
       }
+      paymentWindow = openPaymentWindow()
       const res = await paySubscriptionEpay({
         plan_id: plan.id,
         payment_method: selectedEpayMethod,
       })
       if (res.message === 'success' && res.url) {
-        const form = document.createElement('form')
-        form.action = res.url
-        form.method = 'POST'
-        form.target =
-          paymentWindow?.window && !paymentWindow.window.closed
-            ? paymentWindow.name
-            : '_blank'
-        Object.entries(res.data || {}).forEach(([key, value]) => {
-          const input = document.createElement('input')
-          input.type = 'hidden'
-          input.name = key
-          input.value = String(value)
-          form.appendChild(input)
-        })
-        document.body.appendChild(form)
-        form.submit()
-        document.body.removeChild(form)
-        toast.success(t('Payment initiated'))
-        props.onOpenChange(false)
+        if (showPaymentPage(paymentWindow, res.url, res.data ?? {})) {
+          props.onOpenChange(false)
+        }
       } else {
         closePaymentWindow(paymentWindow)
         handleServerError(res, t('Payment request failed'))
@@ -385,7 +312,7 @@ export function SubscriptionPurchaseDialog(props: Props) {
                     <Button
                       variant='outline'
                       className='flex-1'
-                      onClick={handlePayStripe}
+                      onClick={() => handleHostedPayment(paySubscriptionStripe)}
                       disabled={paying || limitReached}
                     >
                       Stripe
@@ -395,7 +322,7 @@ export function SubscriptionPurchaseDialog(props: Props) {
                     <Button
                       variant='outline'
                       className='flex-1'
-                      onClick={handlePayCreem}
+                      onClick={() => handleHostedPayment(paySubscriptionCreem)}
                       disabled={paying || limitReached}
                     >
                       Creem
@@ -405,7 +332,9 @@ export function SubscriptionPurchaseDialog(props: Props) {
                     <Button
                       variant='outline'
                       className='flex-1'
-                      onClick={handlePayWaffoPancake}
+                      onClick={() =>
+                        handleHostedPayment(paySubscriptionWaffoPancake)
+                      }
                       disabled={paying || limitReached}
                     >
                       Waffo Pancake

@@ -1,4 +1,3 @@
-import type { PaymentWindowHandle } from '@/lib/payment-window'
 import { getServerMessage } from '@/lib/server-error-message'
 
 import {
@@ -7,7 +6,12 @@ import {
   DEFAULT_PAYMENT_TYPE,
   DEFAULT_MIN_TOPUP,
 } from '../constants'
-import type { PaymentMethod, PresetAmount, TopupInfo } from '../types'
+import type {
+  PaymentCheckoutType,
+  PaymentMethod,
+  PresetAmount,
+  TopupInfo,
+} from '../types'
 
 // ============================================================================
 // Payment Processing Functions
@@ -27,37 +31,6 @@ export function getPaymentErrorTranslation(
     return undefined
   }
   return getServerMessage(body)
-}
-
-/**
- * Submit payment form (for non-Stripe payments)
- */
-export function submitPaymentForm(
-  url: string,
-  params: Record<string, unknown>,
-  paymentWindow?: PaymentWindowHandle | null
-): void {
-  const form = document.createElement('form')
-  form.action = url
-  form.method = 'POST'
-
-  form.target =
-    paymentWindow?.window && !paymentWindow.window.closed
-      ? paymentWindow.name
-      : '_blank'
-
-  // Add form parameters
-  Object.entries(params).forEach(([key, value]) => {
-    const input = document.createElement('input')
-    input.type = 'hidden'
-    input.name = key
-    input.value = String(value)
-    form.appendChild(input)
-  })
-
-  document.body.appendChild(form)
-  form.submit()
-  document.body.removeChild(form)
 }
 
 /**
@@ -86,7 +59,11 @@ export function isWaffoPancakePayment(paymentType: string): boolean {
 }
 
 export interface PaymentProcessors {
-  regular: (topupAmount: number, paymentType: string) => Promise<boolean>
+  regular: (
+    topupAmount: number,
+    paymentType: string,
+    checkoutType?: PaymentCheckoutType
+  ) => Promise<boolean>
   waffo: (topupAmount: number, payMethodIndex: number) => Promise<boolean>
   waffoPancake: (topupAmount: number) => Promise<boolean>
 }
@@ -108,7 +85,11 @@ export async function dispatchSelectedPayment(
     return processors.waffoPancake(topupAmount)
   }
 
-  return processors.regular(topupAmount, paymentMethod.type)
+  return processors.regular(
+    topupAmount,
+    paymentMethod.type,
+    paymentMethod.checkout_type
+  )
 }
 
 /**

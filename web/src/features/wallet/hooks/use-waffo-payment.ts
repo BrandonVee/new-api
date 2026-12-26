@@ -1,11 +1,10 @@
 import i18next from 'i18next'
 import { useState, useCallback } from 'react'
-import { toast } from 'sonner'
 
 import { handleServerError } from '@/lib/handle-server-error'
 import {
   closePaymentWindow,
-  navigatePaymentWindow,
+  showPaymentPage,
   openPaymentWindow,
 } from '@/lib/payment-window'
 
@@ -56,11 +55,7 @@ export function useWaffoPayment() {
           const paymentUrl = getPaymentUrl(response.data)
 
           if (paymentUrl) {
-            if (!navigatePaymentWindow(paymentWindow, paymentUrl)) {
-              toast.error(i18next.t('Unable to open payment page'))
-            }
-            toast.success(i18next.t('Redirecting to payment page...'))
-            return true
+            return showPaymentPage(paymentWindow, paymentUrl)
           }
         }
 
