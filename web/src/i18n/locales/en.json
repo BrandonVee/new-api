@@ -6839,6 +6839,7 @@
     "Unable to load rankings": "Unable to load rankings",
     "Unable to load rankings data": "Unable to load rankings data",
     "Unable to open chat": "Unable to open chat",
+    "Unable to open payment page": "Unable to open payment page",
     "Unable to parse Passkey login options from response": "Unable to parse Passkey login options from response",
     "Unable to parse structured pricing": "Unable to parse structured pricing",
     "Unable to prepare chat link. Please ensure you have an enabled API key.": "Unable to prepare chat link. Please ensure you have an enabled API key.",

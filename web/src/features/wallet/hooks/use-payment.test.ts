@@ -1,10 +1,14 @@
 import { act, renderHook } from '@testing-library/react'
-import { describe, expect, test, vi } from 'vitest'
+import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { api } from '@/lib/api'
 
 import { PAYMENT_TYPES } from '../constants'
 import { requestPaymentAmount, usePayment } from './use-payment'
+
+beforeEach(() => {
+  vi.spyOn(window, 'open').mockReturnValue(null)
+})
 
 test.each(['wechat_official', 'alipay_official'])(
   'official %s confirmation uses the same cents quote as checkout',
@@ -18,6 +22,50 @@ test.each(['wechat_official', 'alipay_official'])(
     })
   }
 )
+
+test('wallet Alipay redirect navigates the tab opened by the confirmation click', async () => {
+  const replace = vi.fn()
+  const paymentWindow = {
+    closed: false,
+    location: { replace },
+    opener: null,
+  } as unknown as Window
+  const open = vi.mocked(window.open).mockReturnValue(paymentWindow)
+  const checkoutUrl =
+    'https://openapi.alipay.com/gateway.do?method=alipay.trade.page.pay&sign=test'
+  const post = vi.spyOn(api, 'post').mockResolvedValue({
+    data: {
+      success: true,
+      data: {
+        trade_no: 'GWtestredirect',
+        method: 'alipay_official',
+        qr_code: '',
+        checkout_type: 'redirect',
+        pay_url: checkoutUrl,
+        amount: '70.00',
+        currency: 'CNY',
+        expires_at: 9999999999,
+      },
+    },
+  })
+  const { result } = renderHook(usePayment)
+
+  let success = false
+  await act(async () => {
+    success = await result.current.processPayment(10, 'alipay_official')
+  })
+
+  expect(success).toBe(true)
+  expect(open).toHaveBeenCalledWith(
+    '',
+    expect.stringMatching(/^ai-gateway-payment-/)
+  )
+  expect(replace).toHaveBeenCalledWith(checkoutUrl)
+  expect(post).toHaveBeenCalledWith('/api/user/official/pay', {
+    amount: 10,
+    payment_method: 'alipay_official',
+  })
+})
 
 test.each(['wechat_official', 'alipay_official'])(
   'wallet %s payment opens the shared official QR checkout',

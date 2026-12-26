@@ -3,6 +3,11 @@ import { useState, useCallback } from 'react'
 import { toast } from 'sonner'
 
 import { handleServerError } from '@/lib/handle-server-error'
+import {
+  closePaymentWindow,
+  navigatePaymentWindow,
+  openPaymentWindow,
+} from '@/lib/payment-window'
 
 import { requestWaffoPayment, isApiSuccess } from '../api'
 import { getPaymentErrorTranslation } from '../lib'
@@ -38,6 +43,7 @@ export function useWaffoPayment() {
 
   const processWaffoPayment = useCallback(
     async (topupAmount: number, payMethodIndex?: number) => {
+      const paymentWindow = openPaymentWindow()
       setProcessing(true)
 
       try {
@@ -50,12 +56,15 @@ export function useWaffoPayment() {
           const paymentUrl = getPaymentUrl(response.data)
 
           if (paymentUrl) {
-            window.open(paymentUrl, '_blank')
+            if (!navigatePaymentWindow(paymentWindow, paymentUrl)) {
+              toast.error(i18next.t('Unable to open payment page'))
+            }
             toast.success(i18next.t('Redirecting to payment page...'))
             return true
           }
         }
 
+        closePaymentWindow(paymentWindow)
         handleServerError(response, undefined, {
           title:
             getPaymentErrorTranslation(response) ??
@@ -63,6 +72,7 @@ export function useWaffoPayment() {
         })
         return false
       } catch (error) {
+        closePaymentWindow(paymentWindow)
         handleServerError(error, i18next.t('Payment request failed'))
         return false
       } finally {

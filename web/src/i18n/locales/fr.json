@@ -6839,6 +6839,7 @@
     "Unable to load rankings": "Impossible de charger les classements",
     "Unable to load rankings data": "Impossible de charger les données des classements",
     "Unable to open chat": "Impossible d'ouvrir la discussion",
+    "Unable to open payment page": "Impossible d’ouvrir la page de paiement",
     "Unable to parse Passkey login options from response": "Impossible de lire les options de connexion Passkey dans la réponse",
     "Unable to parse structured pricing": "Impossible d'analyser la tarification structurée",
     "Unable to prepare chat link. Please ensure you have an enabled API key.": "Impossible de préparer le lien de chat. Veuillez vous assurer d'avoir une clé API activée.",

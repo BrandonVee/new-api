@@ -19,6 +19,11 @@ import { useStatus } from '@/hooks/use-status'
 import { useSystemConfig } from '@/hooks/use-system-config'
 import { formatQuota } from '@/lib/format'
 import { handleServerError } from '@/lib/handle-server-error'
+import {
+  closePaymentWindow,
+  navigatePaymentWindow,
+  openPaymentWindow,
+} from '@/lib/payment-window'
 import { DEFAULT_CURRENCY_CONFIG } from '@/stores/system-config-store'
 
 import {
@@ -97,17 +102,22 @@ export function SubscriptionPurchaseDialog(props: Props) {
     (props.purchaseCount || 0) >= (props.purchaseLimit || 0)
 
   const handlePayStripe = async () => {
+    const paymentWindow = openPaymentWindow()
     setPaying(true)
     try {
       const res = await paySubscriptionStripe({ plan_id: plan.id })
       if (res.message === 'success' && res.data?.pay_link) {
-        window.open(res.data.pay_link, '_blank')
+        if (!navigatePaymentWindow(paymentWindow, res.data.pay_link)) {
+          toast.error(t('Unable to open payment page'))
+        }
         toast.success(t('Payment page opened'))
         props.onOpenChange(false)
       } else {
+        closePaymentWindow(paymentWindow)
         handleServerError(res, t('Payment request failed'))
       }
     } catch (error) {
+      closePaymentWindow(paymentWindow)
       handleServerError(error, t('Payment request failed'))
     } finally {
       setPaying(false)
@@ -115,60 +125,78 @@ export function SubscriptionPurchaseDialog(props: Props) {
   }
 
   const handlePayCreem = async () => {
+    const paymentWindow = openPaymentWindow()
     setPaying(true)
     try {
       const res = await paySubscriptionCreem({ plan_id: plan.id })
       if (res.message === 'success' && res.data?.checkout_url) {
-        window.open(res.data.checkout_url, '_blank')
+        if (!navigatePaymentWindow(paymentWindow, res.data.checkout_url)) {
+          toast.error(t('Unable to open payment page'))
+        }
         toast.success(t('Payment page opened'))
         props.onOpenChange(false)
       } else {
+        closePaymentWindow(paymentWindow)
         handleServerError(res, t('Payment request failed'))
       }
     } catch (error) {
+      closePaymentWindow(paymentWindow)
       handleServerError(error, t('Payment request failed'))
     } finally {
       setPaying(false)
     }
   }
 
-  // In-tab redirect (not window.open) — user-gesture context is lost
-  // across the await, so a popup would be blocked. Same as the wallet hook.
   const handlePayWaffoPancake = async () => {
+    const paymentWindow = openPaymentWindow()
     setPaying(true)
     try {
       const res = await paySubscriptionWaffoPancake({ plan_id: plan.id })
       if (res.message === 'success' && res.data?.checkout_url) {
+        if (!navigatePaymentWindow(paymentWindow, res.data.checkout_url)) {
+          toast.error(t('Unable to open payment page'))
+        }
         toast.success(t('Redirecting to payment page...'))
-        window.location.href = res.data.checkout_url
       } else {
+        closePaymentWindow(paymentWindow)
         handleServerError(res, t('Payment request failed'))
       }
     } catch (error) {
+      closePaymentWindow(paymentWindow)
       handleServerError(error, t('Payment request failed'))
     } finally {
       setPaying(false)
     }
   }
-
-  const isSafari =
-    typeof navigator !== 'undefined' &&
-    /^((?!chrome|android).)*safari/i.test(navigator.userAgent)
 
   const handlePayEpay = async () => {
     if (!selectedEpayMethod) {
       toast.error(t('Please select a payment method'))
       return
     }
+    const paymentWindow =
+      isOfficialPayment(selectedEpayMethod) &&
+      selectedEpayMethod !== 'alipay_official'
+        ? null
+        : openPaymentWindow()
     setPaying(true)
     try {
       if (isOfficialPayment(selectedEpayMethod)) {
-        setOfficialCheckout(
-          await createOfficialCheckout({
-            plan_id: plan.id,
-            payment_method: selectedEpayMethod,
-          })
-        )
+        const checkout = await createOfficialCheckout({
+          plan_id: plan.id,
+          payment_method: selectedEpayMethod,
+        })
+        if (
+          checkout.checkout_type === 'redirect' &&
+          checkout.pay_url &&
+          !navigatePaymentWindow(paymentWindow, checkout.pay_url)
+        ) {
+          toast.error(t('Unable to open payment page'))
+        }
+        if (checkout.checkout_type !== 'redirect') {
+          closePaymentWindow(paymentWindow)
+        }
+        setOfficialCheckout(checkout)
         props.onOpenChange(false)
         return
       }
@@ -180,9 +208,10 @@ export function SubscriptionPurchaseDialog(props: Props) {
         const form = document.createElement('form')
         form.action = res.url
         form.method = 'POST'
-        if (!isSafari) {
-          form.target = '_blank'
-        }
+        form.target =
+          paymentWindow?.window && !paymentWindow.window.closed
+            ? paymentWindow.name
+            : '_blank'
         Object.entries(res.data || {}).forEach(([key, value]) => {
           const input = document.createElement('input')
           input.type = 'hidden'
@@ -196,9 +225,11 @@ export function SubscriptionPurchaseDialog(props: Props) {
         toast.success(t('Payment initiated'))
         props.onOpenChange(false)
       } else {
+        closePaymentWindow(paymentWindow)
         handleServerError(res, t('Payment request failed'))
       }
     } catch (error) {
+      closePaymentWindow(paymentWindow)
       handleServerError(error, t('Payment request failed'))
     } finally {
       setPaying(false)

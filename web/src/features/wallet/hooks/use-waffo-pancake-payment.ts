@@ -3,6 +3,11 @@ import { useState, useCallback } from 'react'
 import { toast } from 'sonner'
 
 import { handleServerError } from '@/lib/handle-server-error'
+import {
+  closePaymentWindow,
+  navigatePaymentWindow,
+  openPaymentWindow,
+} from '@/lib/payment-window'
 
 import { requestWaffoPancakePayment, isApiSuccess } from '../api'
 import { getPaymentErrorTranslation } from '../lib'
@@ -50,14 +55,15 @@ function getErrorMessage(message: string | undefined, data: unknown): string {
 /**
  * Hook for the Waffo Pancake hosted-checkout flow.
  *
- * Same-tab redirect (window.location.href) rather than window.open: the
- * user-gesture context is lost across the await, so popups get blocked.
+ * Open the checkout in a tab created from the user's confirmation click. The
+ * checkout URL is only available after the API request completes.
  */
 export function useWaffoPancakePayment() {
   const [processing, setProcessing] = useState(false)
 
   const processWaffoPancakePayment = useCallback(
     async (topupAmount: number) => {
+      const paymentWindow = openPaymentWindow()
       setProcessing(true)
 
       try {
@@ -70,15 +76,19 @@ export function useWaffoPancakePayment() {
 
           if (checkoutUrl) {
             if (!isSafeHttpCheckoutUrl(checkoutUrl)) {
+              closePaymentWindow(paymentWindow)
               toast.error(i18next.t('Invalid payment redirect URL'))
               return false
             }
+            if (!navigatePaymentWindow(paymentWindow, checkoutUrl)) {
+              toast.error(i18next.t('Unable to open payment page'))
+            }
             toast.success(i18next.t('Redirecting to payment page...'))
-            window.location.href = checkoutUrl
             return true
           }
         }
 
+        closePaymentWindow(paymentWindow)
         handleServerError(response, undefined, {
           title:
             getPaymentErrorTranslation(response) ??
@@ -86,6 +96,7 @@ export function useWaffoPancakePayment() {
         })
         return false
       } catch (_error) {
+        closePaymentWindow(paymentWindow)
         handleServerError(_error, i18next.t('Payment request failed'))
         return false
       } finally {

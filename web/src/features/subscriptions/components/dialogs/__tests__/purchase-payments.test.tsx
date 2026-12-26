@@ -29,6 +29,7 @@ const plan: PlanRecord = {
 }
 
 beforeEach(() => {
+  vi.spyOn(window, 'open').mockReturnValue(null)
   client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   })

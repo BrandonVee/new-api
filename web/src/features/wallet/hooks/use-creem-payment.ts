@@ -3,6 +3,11 @@ import { useState, useCallback } from 'react'
 import { toast } from 'sonner'
 
 import { handleServerError } from '@/lib/handle-server-error'
+import {
+  closePaymentWindow,
+  navigatePaymentWindow,
+  openPaymentWindow,
+} from '@/lib/payment-window'
 
 import { requestCreemPayment, isApiSuccess } from '../api'
 
@@ -13,6 +18,7 @@ export function useCreemPayment() {
   const [processing, setProcessing] = useState(false)
 
   const processCreemPayment = useCallback(async (productId: string) => {
+    const paymentWindow = openPaymentWindow()
     setProcessing(true)
     try {
       const response = await requestCreemPayment({
@@ -21,14 +27,18 @@ export function useCreemPayment() {
       })
 
       if (isApiSuccess(response) && response.data?.checkout_url) {
-        window.open(response.data.checkout_url, '_blank')
+        if (!navigatePaymentWindow(paymentWindow, response.data.checkout_url)) {
+          toast.error(i18next.t('Unable to open payment page'))
+        }
         toast.success(i18next.t('Redirecting to Creem checkout...'))
         return true
       }
 
+      closePaymentWindow(paymentWindow)
       handleServerError(response, i18next.t('Payment request failed'))
       return false
     } catch (_error) {
+      closePaymentWindow(paymentWindow)
       handleServerError(_error, i18next.t('Payment request failed'))
       return false
     } finally {

@@ -6839,6 +6839,7 @@
     "Unable to load rankings": "ランキングを読み込めません",
     "Unable to load rankings data": "ランキングデータを読み込めません",
     "Unable to open chat": "チャットを開けません",
+    "Unable to open payment page": "決済ページを開けません",
     "Unable to parse Passkey login options from response": "応答からPasskeyのログインオプションを読み取れません",
     "Unable to parse structured pricing": "構造化された価格を解析できません",
     "Unable to prepare chat link. Please ensure you have an enabled API key.": "チャットリンクを準備できません。有効な API キーが設定されていることを確認してください。",

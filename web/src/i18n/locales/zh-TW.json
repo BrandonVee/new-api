@@ -6839,6 +6839,7 @@
     "Unable to load rankings": "無法載入排行榜",
     "Unable to load rankings data": "無法載入排行榜數據",
     "Unable to open chat": "無法打開聊天",
+    "Unable to open payment page": "無法開啟支付頁面",
     "Unable to parse Passkey login options from response": "無法解析回應中的 Passkey 登入選項",
     "Unable to parse structured pricing": "無法解析為結構化價格",
     "Unable to prepare chat link. Please ensure you have an enabled API key.": "無法準備聊天連結。請確保您有一個已啟用的 API 金鑰。",

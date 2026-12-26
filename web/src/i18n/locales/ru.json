@@ -6839,6 +6839,7 @@
     "Unable to load rankings": "Не удалось загрузить рейтинги",
     "Unable to load rankings data": "Не удалось загрузить данные рейтингов",
     "Unable to open chat": "Не удалось открыть чат",
+    "Unable to open payment page": "Не удалось открыть страницу оплаты",
     "Unable to parse Passkey login options from response": "Не удалось прочитать параметры входа Passkey из ответа",
     "Unable to parse structured pricing": "Не удалось разобрать структурированные цены",
     "Unable to prepare chat link. Please ensure you have an enabled API key.": "Не удается подготовить ссылку для чата. Убедитесь, что у вас есть активированный API-ключ.",
